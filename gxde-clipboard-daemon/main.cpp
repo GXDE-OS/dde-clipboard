@@ -12,8 +12,8 @@
 int main(int argc, char *argv[])
 {
     QGuiApplication a(argc, argv);
-    a.setOrganizationName("deepin");
-    a.setApplicationName("dde-clipboard-daemon");
+    a.setOrganizationName("gxde");
+    a.setApplicationName("gxde-clipboard-daemon");
 
     const QString interface = "org.deepin.dde.daemon.Clipboard1";
     const QString path = "/org/deepin/dde/daemon/Clipboard1";
@@ -24,7 +24,7 @@ int main(int argc, char *argv[])
 
     ClipboardDaemon daemon;
     QDBusConnection::sessionBus().registerObject(path, &daemon, QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllSignals);
-    qDebug() << "dde-clipboard-daemon started";
+    qDebug() << "gxde-clipboard-daemon started";
 
     return a.exec();
 }

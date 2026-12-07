@@ -1,4 +1,4 @@
-Source: dde-clipboard
+Source: gxde-clipboard
 Section: admin
 Priority: optional
 Maintainer: gfdgd xi <3025613752@qq.com>
@@ -18,8 +18,11 @@ Build-Depends: debhelper-compat (= 13),
 Standards-Version: 4.7.0
 Homepage: https://github.com/GXDE-OS/dde-clipboard
 
-Package: dde-clipboard
+Package: gxde-clipboard
 Architecture: any
+Provides: dde-clipboard
+Replaces: dde-clipboard
+Conflicts: dde-clipboard
 Depends: ${shlibs:Depends},
  ${misc:Depends},
  qml6-module-qtquick-controls-gxde,
@@ -34,3 +37,4 @@ Depends: ${shlibs:Depends},
 Recommends: gxde-desktop
 Description: GXDE desktop environment - clipboard module (GXTK7)
  Clipboard manager for GXDE OS built with Qt 6 Quick and GXTK7.
+ Includes compatibility symlinks and D-Bus interfaces for dde-clipboard.

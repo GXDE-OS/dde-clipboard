@@ -8,7 +8,7 @@
 #include <QDateTime>
 #include <QUrl>
 
-#include "dde-clipboard/constants.h"
+#include "gxde-clipboard/constants.h"
 
 enum DataType {
     Unknown,

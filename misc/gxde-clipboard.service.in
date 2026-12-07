@@ -1,5 +1,5 @@
 [Unit]
-Description=Deepin Clipboard
+Description=GXDE Clipboard
 
 Requisite=dde-session-pre.target
 After=dde-session-pre.target
@@ -11,5 +11,8 @@ Before=dde-session-initialized.target
 [Service]
 Type=dbus
 BusName=org.deepin.dde.Clipboard1
-ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/dde-clipboard
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/gxde-clipboard
 Slice=session.slice
+
+[Install]
+Alias=dde-clipboard.service

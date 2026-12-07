@@ -1,11 +1,11 @@
-# dde-clipboard
+# gxde-clipboard
 
-`dde-clipboard` 是 GXDE OS 的剪贴板管理组件，基于 Qt 6、Qt Quick、[GXTK7](https://github.com/GXDE-OS/GXTK7)（`QtQuick.Controls.Gxde`）与 [gxde-bernese](https://github.com/GXDE-OS/gxde-bernese) 构建。
+`gxde-clipboard`（原 `dde-clipboard`）是 GXDE OS 的剪贴板管理组件，基于 Qt 6、Qt Quick、[GXTK7](https://github.com/GXDE-OS/GXTK7)（`QtQuick.Controls.Gxde`）与 [gxde-bernese](https://github.com/GXDE-OS/gxde-bernese) 构建。
 
 ## 主要特性
 
-- 完整保留 `org.deepin.dde.Clipboard1`（`/org/deepin/dde/Clipboard1`）D-Bus 接口（`Toggle`、`Show`、`Hide`、`IsShown`、`clipboardVisible`、`clipboardVisibleChanged`）
-- 兼容 `dde-clipboard-daemon`（`org.deepin.dde.ClipboardLoader1`）并支持直接监听 `QClipboard` 回退
+- 提供原生 `org.gxde.Clipboard1`（`/org/gxde/Clipboard1`）D-Bus 接口，并完整保留 `org.deepin.dde.Clipboard1`（`/org/deepin/dde/Clipboard1`）兼容接口（`Toggle`、`Show`、`Hide`、`IsShown`、`clipboardVisible`、`clipboardVisibleChanged`）及 `/usr/bin/dde-clipboard` 兼容软链
+- 兼容 `gxde-clipboard-daemon`（`org.deepin.dde.ClipboardLoader1`）并支持直接监听 `QClipboard` 回退
 - 支持纯文本、HTML 富文本、图片（缩略图预览与原图回写）及单/多文件记录
 - 支持去重、置顶/取消置顶分组排序、列表内拖拽调整顺序、拖出条目直接粘贴到外部窗口/输入框（系统级 `QDrag` + 完整 `QMimeData`）、双击选中替换当前剪贴板、关键词搜索与类型筛选、长文本展开/收起、单条删除、清空及完整键盘导航
 - 通过 GXTK7 `GxdeTheme` 与 `gxde-bernese` 原生支持浅色/深色主题同步、贴边抽屉定位与窗口背景模糊
@@ -15,7 +15,7 @@
 ### 编译依赖
 
 - CMake >= 3.20
-- Qt 6（`Core`、`Gui`、`Qml`、`Quick`、`QuickControls2`、`DBus`、`Concurrent`、`LinguistTools`、`Test`）
+- Qt 6（`Core`、`Gui`、`Qml`、`Quick`、`QuickControls2`、`DBus`、`Concurrent`、`Test`）与 `lrelease`（`qt6-l10n-tools`）
 - `libgxde-bernese-qt6-dev`（`GxdeBerneseQt6` >= 0.1.1）
 - `extra-cmake-modules`、`kwayland-dev`、`libwayland-dev`
 
@@ -37,4 +37,4 @@ sudo cmake --install build
 
 ## 开源许可证
 
-`dde-clipboard` 在 [GPL-3.0-or-later](LICENSE) 许可下发布。
+`gxde-clipboard` 在 [GPL-3.0-or-later](LICENSE) 许可下发布。

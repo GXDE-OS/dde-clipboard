@@ -1,6 +1,6 @@
 [Desktop Entry]
 Comment=GXDE Clipboard
-Exec=/usr/bin/dde-clipboard
+Exec=/usr/bin/gxde-clipboard
 Name=GXDE-Clipboard
 NoDisplay=true
 Type=Application

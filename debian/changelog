@@ -1,3 +1,10 @@
+gxde-clipboard (1:7.0.0) UNRELEASED; urgency=medium
+
+  * 使用 Qt 6 Quick、GXTK7 与 gxde-bernese 重写剪贴板并更名为 gxde-clipboard
+  * 移除 DTK 与 gio-qt6 依赖，保留 dde-clipboard 软链与 D-Bus 兼容接口
+
+ -- jiwangyihao <jwyh@jwyihao.top>  Mon, 07 Dec 2026 15:35:00 +0800
+
 dde-clipboard (1:6.6.2) UNRELEASED; urgency=medium
 
   * 修复Qt6.10构建

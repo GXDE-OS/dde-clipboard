@@ -1,0 +1,11 @@
+[Unit]
+Description=GXDE Clipboard Daemon
+
+[Service]
+Type=dbus
+BusName=org.deepin.dde.daemon.Clipboard1
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/gxde-clipboard-daemon
+Slice=session.slice
+
+[Install]
+Alias=dde-clipboard-daemon.service

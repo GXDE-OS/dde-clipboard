@@ -1,5 +1,5 @@
 # Maintainer: CharOfString <root@charofstring.cc>
-pkgname=dde-clipboard
+pkgname=gxde-clipboard
 pkgver=7.0.0
 pkgrel=1
 pkgdesc='Clipboard manager for GXDE (Qt 6 / GXTK7)'
@@ -9,9 +9,9 @@ license=('GPL-3.0-or-later' 'CC-BY-4.0' 'CC0-1.0')
 depends=('gxtk7' 'gxde-bernese' 'qt6-base' 'qt6-declarative' 'kwayland' 'wayland' 'libgcc'
          'libstdc++' 'glibc')
 makedepends=('git' 'cmake' 'ninja' 'pkgconf' 'qt6-tools' 'qt6-wayland' 'extra-cmake-modules' 'systemd')
-provides=("dde-clipboard-git=$pkgver")
-conflicts=('dde-clipboard-git')
-replaces=('dde-clipboard-git')
+provides=("dde-clipboard=$pkgver" "dde-clipboard-git=$pkgver" "gxde-clipboard-git=$pkgver")
+conflicts=('dde-clipboard' 'dde-clipboard-git' 'gxde-clipboard-git')
+replaces=('dde-clipboard' 'dde-clipboard-git')
 source=()
 sha512sums=()
 

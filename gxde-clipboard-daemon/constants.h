@@ -5,6 +5,6 @@
 #ifndef DAEMON_CONSTANTS_H
 #define DAEMON_CONSTANTS_H
 
-#include "../dde-clipboard/constants.h"
+#include "../gxde-clipboard/constants.h"
 
 #endif // DAEMON_CONSTANTS_H

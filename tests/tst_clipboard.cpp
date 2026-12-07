@@ -8,6 +8,7 @@
 #include "clipboardimageprovider.h"
 #include "clipboardmodel.h"
 #include "constants.h"
+#include "gxde_clipboard_adaptor.h"
 
 #include <QClipboard>
 #include <QDBusConnection>
@@ -434,21 +435,33 @@ void TestClipboard::testControllerAndDbusInterface()
     controller.Hide();
     QCOMPARE(controller.IsShown(), true);
 
-    // Verify DBus adaptor registration when session bus is reachable
+    // Verify both native GXDE and legacy DDE DBus adaptors when session bus is reachable
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (bus.isConnected()) {
-        ClipboardAdaptor adaptor(&controller);
-        Q_UNUSED(adaptor)
-        const QString testPath = QStringLiteral("/org/deepin/dde/Clipboard1Test");
-        QVERIFY(bus.registerObject(testPath, &controller));
+        ClipboardAdaptor legacyAdaptor(&controller);
+        GxdeClipboardAdaptor gxdeAdaptor(&controller);
+        Q_UNUSED(legacyAdaptor)
+        Q_UNUSED(gxdeAdaptor)
 
-        QDBusInterface iface(bus.baseService(), testPath, QStringLiteral("org.deepin.dde.Clipboard1"), bus);
-        QVERIFY(iface.isValid());
-        QDBusReply<bool> shownReply = iface.call(QStringLiteral("IsShown"));
-        QVERIFY(shownReply.isValid());
-        QCOMPARE(shownReply.value(), true);
+        const QString legacyTestPath = QStringLiteral("/org/deepin/dde/Clipboard1Test");
+        const QString gxdeTestPath = QStringLiteral("/org/gxde/Clipboard1Test");
+        QVERIFY(bus.registerObject(legacyTestPath, &controller));
+        QVERIFY(bus.registerObject(gxdeTestPath, &controller));
 
-        bus.unregisterObject(testPath);
+        QDBusInterface legacyIface(bus.baseService(), legacyTestPath, QStringLiteral("org.deepin.dde.Clipboard1"), bus);
+        QVERIFY(legacyIface.isValid());
+        QDBusReply<bool> legacyReply = legacyIface.call(QStringLiteral("IsShown"));
+        QVERIFY(legacyReply.isValid());
+        QCOMPARE(legacyReply.value(), true);
+
+        QDBusInterface gxdeIface(bus.baseService(), gxdeTestPath, QStringLiteral("org.gxde.Clipboard1"), bus);
+        QVERIFY(gxdeIface.isValid());
+        QDBusReply<bool> gxdeReply = gxdeIface.call(QStringLiteral("IsShown"));
+        QVERIFY(gxdeReply.isValid());
+        QCOMPARE(gxdeReply.value(), true);
+
+        bus.unregisterObject(legacyTestPath);
+        bus.unregisterObject(gxdeTestPath);
     }
 }
 

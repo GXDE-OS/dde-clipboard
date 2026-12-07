@@ -6,6 +6,7 @@
 #include "clipboardcontroller.h"
 #include "clipboardimageprovider.h"
 #include "constants.h"
+#include "gxde_clipboard_adaptor.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -40,27 +41,35 @@ void loadTranslations(QGuiApplication &app, QTranslator &translator)
     locales.append(QLocale::system().name());
 
     const QStringList searchDirs = {
-        QStringLiteral("/usr/share/dde-clipboard/translations"),
+        QStringLiteral("/usr/share/gxde-clipboard/translations"),
         QStandardPaths::locate(QStandardPaths::GenericDataLocation,
-                               QStringLiteral("dde-clipboard/translations"),
+                               QStringLiteral("gxde-clipboard/translations"),
                                QStandardPaths::LocateDirectory),
         QCoreApplication::applicationDirPath() + QStringLiteral("/translations"),
-        QCoreApplication::applicationDirPath() + QStringLiteral("/../share/dde-clipboard/translations"),
+        QCoreApplication::applicationDirPath() + QStringLiteral("/../share/gxde-clipboard/translations"),
+        QStringLiteral("/usr/share/dde-clipboard/translations"),
+    };
+
+    const QStringList prefixes = {
+        QStringLiteral("gxde-clipboard"),
+        QStringLiteral("dde-clipboard"),
     };
 
     for (const QString &dir : searchDirs) {
         if (dir.isEmpty() || !QDir(dir).exists()) {
             continue;
         }
-        for (const QString &loc : locales) {
-            if (translator.load(QStringLiteral("dde-clipboard_") + loc, dir)) {
+        for (const QString &prefix : prefixes) {
+            for (const QString &loc : locales) {
+                if (translator.load(prefix + QLatin1Char('_') + loc, dir)) {
+                    app.installTranslator(&translator);
+                    return;
+                }
+            }
+            if (translator.load(QLocale::system(), prefix, QStringLiteral("_"), dir)) {
                 app.installTranslator(&translator);
                 return;
             }
-        }
-        if (translator.load(QLocale::system(), QStringLiteral("dde-clipboard"), QStringLiteral("_"), dir)) {
-            app.installTranslator(&translator);
-            return;
         }
     }
 }
@@ -70,9 +79,9 @@ void loadTranslations(QGuiApplication &app, QTranslator &translator)
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
-    app.setOrganizationName(QStringLiteral("deepin"));
-    app.setApplicationName(QStringLiteral("dde-clipboard"));
-    app.setApplicationDisplayName(QStringLiteral("DDE Clipboard"));
+    app.setOrganizationName(QStringLiteral("gxde"));
+    app.setApplicationName(QStringLiteral("gxde-clipboard"));
+    app.setApplicationDisplayName(QStringLiteral("GXDE Clipboard"));
     app.setApplicationVersion(QStringLiteral("7.0.0"));
     app.setQuitOnLastWindowClosed(false);
 
@@ -98,11 +107,11 @@ int main(int argc, char *argv[])
     loadTranslations(app, translator);
 
     const QString lockPath = QDir::tempPath()
-        + QStringLiteral("/dde-clipboard_%1.lock").arg(getuid());
+        + QStringLiteral("/gxde-clipboard_%1.lock").arg(getuid());
     QLockFile lockFile(lockPath);
     lockFile.setStaleLockTime(0);
     if (!lockFile.tryLock(100)) {
-        qWarning() << "dde-clipboard is already running";
+        qWarning() << "gxde-clipboard is already running";
         return 0;
     }
 
@@ -113,8 +122,12 @@ int main(int argc, char *argv[])
     controller.setAlwaysShow(alwaysShow);
 
     QString themeMode = parser.value(themeOption);
-    if (themeMode == QLatin1String("auto") && qEnvironmentVariableIsSet("DDE_CLIPBOARD_THEME")) {
-        themeMode = qEnvironmentVariable("DDE_CLIPBOARD_THEME");
+    if (themeMode == QLatin1String("auto")) {
+        if (qEnvironmentVariableIsSet("GXDE_CLIPBOARD_THEME")) {
+            themeMode = qEnvironmentVariable("GXDE_CLIPBOARD_THEME");
+        } else if (qEnvironmentVariableIsSet("DDE_CLIPBOARD_THEME")) {
+            themeMode = qEnvironmentVariable("DDE_CLIPBOARD_THEME");
+        }
     }
     controller.setThemeOverride(themeMode);
 
@@ -126,13 +139,19 @@ int main(int argc, char *argv[])
     Q_UNUSED(loaderProbe)
 
     QDBusConnection connection = QDBusConnection::sessionBus();
-    ClipboardAdaptor adaptor(&controller);
-    Q_UNUSED(adaptor)
-    if (!connection.registerService(DBusClipBoardService)) {
-        qWarning() << "Failed to register DBus service" << DBusClipBoardService
-                   << ":" << connection.lastError().message();
+    ClipboardAdaptor legacyAdaptor(&controller);
+    GxdeClipboardAdaptor gxdeAdaptor(&controller);
+    Q_UNUSED(legacyAdaptor)
+    Q_UNUSED(gxdeAdaptor)
+
+    // Register both native GXDE and legacy DDE D-Bus service names for seamless compatibility
+    const bool registeredGxde = connection.registerService(DBusGxdeClipBoardService);
+    const bool registeredLegacy = connection.registerService(DBusClipBoardService);
+    if (!registeredGxde && !registeredLegacy) {
+        qWarning() << "Failed to register DBus services:" << connection.lastError().message();
         return -1;
     }
+    connection.registerObject(DBusGxdeClipBoardPath, &controller);
     connection.registerObject(DBusClipBoardPath, &controller);
 
     QQmlApplicationEngine engine;

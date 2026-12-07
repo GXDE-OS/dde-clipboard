@@ -4,7 +4,7 @@
 
 cmake_minimum_required(VERSION 3.20)
 
-project(dde-clipboard
+project(gxde-clipboard
     VERSION 7.0.0
     DESCRIPTION "GXDE Clipboard Manager built with Qt 6 and GXTK7"
     LANGUAGES C CXX
@@ -84,44 +84,51 @@ if (LRELEASE_CMD)
         list(APPEND QM_FILES "${qm_file}")
     endforeach()
 endif()
-add_custom_target(dde-clipboard-translations ALL DEPENDS ${QM_FILES})
+add_custom_target(gxde-clipboard-translations ALL DEPENDS ${QM_FILES})
 
-#----------------------------dde-clipboard core library---------------------
+#----------------------------gxde-clipboard core library--------------------
 set(CLIPBOARD_ADAPTOR_SRCS)
 qt6_add_dbus_adaptor(CLIPBOARD_ADAPTOR_SRCS
-    "${CMAKE_CURRENT_SOURCE_DIR}/dde-clipboard/org.deepin.dde.Clipboard1.xml"
-    "${CMAKE_CURRENT_SOURCE_DIR}/dde-clipboard/clipboardcontroller.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard/org.deepin.dde.Clipboard1.xml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard/clipboardcontroller.h"
     ClipboardController
     clipboard_adaptor
     ClipboardAdaptor
 )
+qt6_add_dbus_adaptor(CLIPBOARD_ADAPTOR_SRCS
+    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard/org.gxde.Clipboard1.xml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard/clipboardcontroller.h"
+    ClipboardController
+    gxde_clipboard_adaptor
+    GxdeClipboardAdaptor
+)
 
-add_library(dde-clipboard-core STATIC
-    dde-clipboard/constants.h
-    dde-clipboard/dbus/iteminfo.h
-    dde-clipboard/dbus/clipboardloaderinterface.h
-    dde-clipboard/dbus/clipboardloaderinterface.cpp
-    dde-clipboard/itemdata.h
-    dde-clipboard/itemdata.cpp
-    dde-clipboard/clipboardimageprovider.h
-    dde-clipboard/clipboardimageprovider.cpp
-    dde-clipboard/clipboardmodel.h
-    dde-clipboard/clipboardmodel.cpp
-    dde-clipboard/clipboardfiltermodel.h
-    dde-clipboard/clipboardfiltermodel.cpp
-    dde-clipboard/clipboardcontroller.h
-    dde-clipboard/clipboardcontroller.cpp
+add_library(gxde-clipboard-core STATIC
+    gxde-clipboard/constants.h
+    gxde-clipboard/dbus/iteminfo.h
+    gxde-clipboard/dbus/clipboardloaderinterface.h
+    gxde-clipboard/dbus/clipboardloaderinterface.cpp
+    gxde-clipboard/itemdata.h
+    gxde-clipboard/itemdata.cpp
+    gxde-clipboard/clipboardimageprovider.h
+    gxde-clipboard/clipboardimageprovider.cpp
+    gxde-clipboard/clipboardmodel.h
+    gxde-clipboard/clipboardmodel.cpp
+    gxde-clipboard/clipboardfiltermodel.h
+    gxde-clipboard/clipboardfiltermodel.cpp
+    gxde-clipboard/clipboardcontroller.h
+    gxde-clipboard/clipboardcontroller.cpp
     ${CLIPBOARD_ADAPTOR_SRCS}
 )
 
-target_include_directories(dde-clipboard-core PUBLIC
+target_include_directories(gxde-clipboard-core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/dde-clipboard"
-    "${CMAKE_CURRENT_SOURCE_DIR}/dde-clipboard/dbus"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard/dbus"
     "${CMAKE_CURRENT_BINARY_DIR}"
 )
 
-target_link_libraries(dde-clipboard-core PUBLIC
+target_link_libraries(gxde-clipboard-core PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Qml
@@ -131,65 +138,65 @@ target_link_libraries(dde-clipboard-core PUBLIC
     GxdeBernese::Qt6
 )
 
-#----------------------------dde-clipboard executable-----------------------
-add_executable(dde-clipboard
-    dde-clipboard/main.cpp
+#----------------------------gxde-clipboard executable----------------------
+add_executable(gxde-clipboard
+    gxde-clipboard/main.cpp
 )
 
-target_link_libraries(dde-clipboard PRIVATE
-    dde-clipboard-core
+target_link_libraries(gxde-clipboard PRIVATE
+    gxde-clipboard-core
 )
 
 set_source_files_properties(
-    dde-clipboard/qml/Main.qml
+    gxde-clipboard/qml/Main.qml
     PROPERTIES QT_RESOURCE_ALIAS "qml/Main.qml"
 )
 set_source_files_properties(
-    dde-clipboard/qml/ClipboardCard.qml
+    gxde-clipboard/qml/ClipboardCard.qml
     PROPERTIES QT_RESOURCE_ALIAS "qml/ClipboardCard.qml"
 )
 foreach(icon_name
     pin.svg pin-filled.svg copy.svg close.svg search.svg drag-handle.svg
     type-text.svg type-image.svg type-file.svg clipboard-empty.svg)
     set_source_files_properties(
-        "dde-clipboard/icons/${icon_name}"
+        "gxde-clipboard/icons/${icon_name}"
         PROPERTIES QT_RESOURCE_ALIAS "icons/${icon_name}"
     )
 endforeach()
 
-qt_add_qml_module(dde-clipboard
+qt_add_qml_module(gxde-clipboard
     URI GxdeClipboard
     VERSION 1.0
     RESOURCE_PREFIX "/qt/qml"
     QML_FILES
-        dde-clipboard/qml/Main.qml
-        dde-clipboard/qml/ClipboardCard.qml
+        gxde-clipboard/qml/Main.qml
+        gxde-clipboard/qml/ClipboardCard.qml
     RESOURCES
-        dde-clipboard/icons/pin.svg
-        dde-clipboard/icons/pin-filled.svg
-        dde-clipboard/icons/copy.svg
-        dde-clipboard/icons/close.svg
-        dde-clipboard/icons/search.svg
-        dde-clipboard/icons/drag-handle.svg
-        dde-clipboard/icons/type-text.svg
-        dde-clipboard/icons/type-image.svg
-        dde-clipboard/icons/type-file.svg
-        dde-clipboard/icons/clipboard-empty.svg
+        gxde-clipboard/icons/pin.svg
+        gxde-clipboard/icons/pin-filled.svg
+        gxde-clipboard/icons/copy.svg
+        gxde-clipboard/icons/close.svg
+        gxde-clipboard/icons/search.svg
+        gxde-clipboard/icons/drag-handle.svg
+        gxde-clipboard/icons/type-text.svg
+        gxde-clipboard/icons/type-image.svg
+        gxde-clipboard/icons/type-file.svg
+        gxde-clipboard/icons/clipboard-empty.svg
 )
 
-add_dependencies(dde-clipboard dde-clipboard-translations)
+add_dependencies(gxde-clipboard gxde-clipboard-translations)
 
-macro(install_symlink filepath wantsdir)
-    file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/link/${wantsdir}/")
+macro(install_symlink target_path link_name install_dest)
+    file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/links/${install_dest}")
     execute_process(COMMAND "${CMAKE_COMMAND}" -E create_symlink
-        "${SYSTEMD_USER_UNIT_DIR}/${filepath}"
-        "${PROJECT_BINARY_DIR}/link/${wantsdir}/${filepath}")
-    install(FILES "${PROJECT_BINARY_DIR}/link/${wantsdir}/${filepath}"
-        DESTINATION "${SYSTEMD_USER_UNIT_DIR}/${wantsdir}/")
+        "${target_path}"
+        "${PROJECT_BINARY_DIR}/links/${install_dest}/${link_name}")
+    install(FILES "${PROJECT_BINARY_DIR}/links/${install_dest}/${link_name}"
+        DESTINATION "${install_dest}")
 endmacro()
 
 install(FILES ${QM_FILES}
-    DESTINATION "${CMAKE_INSTALL_DATADIR}/dde-clipboard/translations"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/gxde-clipboard/translations"
 )
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard.desktop"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
@@ -198,36 +205,46 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard.desktop"
     DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/autostart"
 )
 
-configure_file(misc/dde-clipboard.service.in dde-clipboard.service @ONLY)
+configure_file(misc/gxde-clipboard.service.in gxde-clipboard.service @ONLY)
+configure_file(misc/org.gxde.Clipboard1.service.in org.gxde.Clipboard1.service @ONLY)
 configure_file(misc/org.deepin.dde.Clipboard1.service.in org.deepin.dde.Clipboard1.service @ONLY)
 
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/org.deepin.dde.Clipboard1.service"
+install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/org.gxde.Clipboard1.service"
+    "${CMAKE_CURRENT_BINARY_DIR}/org.deepin.dde.Clipboard1.service"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/dbus-1/services"
 )
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/dde-clipboard.service"
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/gxde-clipboard.service"
     DESTINATION "${SYSTEMD_USER_UNIT_DIR}"
 )
-install_symlink(dde-clipboard.service dde-session-initialized.target.wants)
-install(TARGETS dde-clipboard DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install_symlink("${SYSTEMD_USER_UNIT_DIR}/gxde-clipboard.service"
+    "gxde-clipboard.service"
+    "${SYSTEMD_USER_UNIT_DIR}/dde-session-initialized.target.wants")
+install_symlink("gxde-clipboard.service"
+    "dde-clipboard.service"
+    "${SYSTEMD_USER_UNIT_DIR}")
 
-#----------------------------dde-clipboard-daemon---------------------------
+install(TARGETS gxde-clipboard DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install_symlink("gxde-clipboard" "dde-clipboard" "${CMAKE_INSTALL_BINDIR}")
+
+#----------------------------gxde-clipboard-daemon--------------------------
 file(GLOB_RECURSE DAEMON_SRCS
-    "dde-clipboard-daemon/*.h"
-    "dde-clipboard-daemon/*.cpp"
-    "dde-clipboard-daemon/*.c"
+    "gxde-clipboard-daemon/*.h"
+    "gxde-clipboard-daemon/*.cpp"
+    "gxde-clipboard-daemon/*.c"
 )
 
-add_executable(dde-clipboard-daemon ${DAEMON_SRCS})
+add_executable(gxde-clipboard-daemon ${DAEMON_SRCS})
 
-target_include_directories(dde-clipboard-daemon PRIVATE
+target_include_directories(gxde-clipboard-daemon PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/dde-clipboard"
-    "${CMAKE_CURRENT_SOURCE_DIR}/dde-clipboard/dbus"
-    "${CMAKE_CURRENT_SOURCE_DIR}/dde-clipboard-daemon"
-    "${CMAKE_CURRENT_SOURCE_DIR}/dde-clipboard-daemon/wayland-protocols"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard/dbus"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard-daemon"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard-daemon/wayland-protocols"
 )
 
-target_link_libraries(dde-clipboard-daemon PRIVATE
+target_link_libraries(gxde-clipboard-daemon PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::DBus
@@ -236,20 +253,24 @@ target_link_libraries(dde-clipboard-daemon PRIVATE
     PkgConfig::WAYLAND_CLIENT
 )
 
-install(TARGETS dde-clipboard-daemon DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(TARGETS gxde-clipboard-daemon DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install_symlink("gxde-clipboard-daemon" "dde-clipboard-daemon" "${CMAKE_INSTALL_BINDIR}")
 
 configure_file(misc/org.deepin.dde.ClipboardLoader1.service.in org.deepin.dde.ClipboardLoader1.service @ONLY)
 configure_file(misc/org.deepin.dde.daemon.Clipboard1.service.in org.deepin.dde.daemon.Clipboard1.service @ONLY)
-configure_file(misc/dde-clipboard-daemon.service.in dde-clipboard-daemon.service @ONLY)
+configure_file(misc/gxde-clipboard-daemon.service.in gxde-clipboard-daemon.service @ONLY)
 
 install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/org.deepin.dde.ClipboardLoader1.service"
     "${CMAKE_CURRENT_BINARY_DIR}/org.deepin.dde.daemon.Clipboard1.service"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/dbus-1/services"
 )
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/dde-clipboard-daemon.service"
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/gxde-clipboard-daemon.service"
     DESTINATION "${SYSTEMD_USER_UNIT_DIR}"
 )
+install_symlink("gxde-clipboard-daemon.service"
+    "dde-clipboard-daemon.service"
+    "${SYSTEMD_USER_UNIT_DIR}")
 
 #----------------------------Tests------------------------------------------
 if (BUILD_TESTING)

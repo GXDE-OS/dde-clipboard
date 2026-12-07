@@ -22,6 +22,8 @@ inline constexpr int MaxHistoryItems = 100;
 
 inline const QString DBusClipBoardService = QStringLiteral("org.deepin.dde.Clipboard1");
 inline const QString DBusClipBoardPath = QStringLiteral("/org/deepin/dde/Clipboard1");
+inline const QString DBusGxdeClipBoardService = QStringLiteral("org.gxde.Clipboard1");
+inline const QString DBusGxdeClipBoardPath = QStringLiteral("/org/gxde/Clipboard1");
 
 inline const QString TextUriListLiteral = QStringLiteral("text/uri-list");
 inline const QString TextHtmlLiteral = QStringLiteral("text/html");
