@@ -5,7 +5,7 @@
 
 #include "clipboardloader.h"
 
-#include <QApplication>
+#include <QGuiApplication>
 #include <QClipboard>
 #include <QMimeData>
 #include <QDir>
@@ -97,7 +97,7 @@ ClipboardLoader::ClipboardLoader(QObject *parent)
             this->doWork(WAYLAND_PROTOCOL);
         });
     } else {
-        m_board = qApp->clipboard();
+        m_board = QGuiApplication::clipboard();
         connect(m_board, &QClipboard::dataChanged, this, [this] {
             this->doWork(X11_PROTOCOL);
         });
@@ -161,12 +161,18 @@ void ClipboardLoader::doWork(int protocolType)
         return;
     }
 
-    // 过滤重复数据
+    // 过滤重复数据：仅当时间戳与核心内容均未变化时跳过
     QByteArray currTimeStamp = mimeData->data("TIMESTAMP");
+    const QString currKey = mimeData->hasImage()
+        ? QStringLiteral("img")
+        : (mimeData->hasUrls()
+            ? QStringLiteral("urls:") + QString::fromUtf8(mimeData->data(TextUriListLiteral))
+            : QStringLiteral("txt:") + mimeData->text());
     if (currTimeStamp == m_lastTimeStamp
-            && m_lastTimeStamp != QByteArray::fromHex("00000000")// FIXME:TIM截图的时间戳不变，这里特殊处理
-            && !currTimeStamp.isEmpty()) {// FIXME:连续双击两次图像，会异常到这里
-        qDebug() << "TIMESTAMP:" << currTimeStamp << m_lastTimeStamp;
+            && m_lastTimeStamp != QByteArray::fromHex("00000000")
+            && !currTimeStamp.isEmpty()
+            && currKey == m_lastContentKey) {
+        qDebug() << "TIMESTAMP duplicate skipped:" << currTimeStamp;
         return;
     }
 
@@ -212,6 +218,12 @@ void ClipboardLoader::doWork(int protocolType)
 
         info.m_type = File;
     } else {
+        if (mimeData->hasHtml()) {
+            const QByteArray htmlBytes = mimeData->html().toUtf8();
+            if (!htmlBytes.isEmpty() && htmlBytes.size() <= MAX_BETYARRAY_SIZE) {
+                info.m_formatMap.insert(TextHtmlLiteral, htmlBytes);
+            }
+        }
         if (mimeData->hasText()) {
             info.m_text = mimeData->text();
         } else if (mimeData->hasHtml()) {
@@ -232,6 +244,7 @@ void ClipboardLoader::doWork(int protocolType)
     info.m_enable = true;
 
     m_lastTimeStamp = currTimeStamp;
+    m_lastContentKey = currKey;
 
     QByteArray buf;
     buf = Info2Buf(info);
@@ -282,8 +295,8 @@ bool ClipboardLoader::initPixPath()
         return true;
     }
 
-    if (dir.mkdir(m_pixPath)) {
-        qDebug() << "mkdir:" << m_pixPath;
+    if (dir.mkpath(m_pixPath)) {
+        qDebug() << "mkpath:" << m_pixPath;
         return true;
     }
 
@@ -307,7 +320,7 @@ void ClipboardLoader::setImageData(const ItemInfo &info, QMimeData *&mimeData)
     if (reader.canRead())
         pix = QPixmap::fromImageReader(&reader);
 
-    if (!pix.isNull()) {
+    if (pix.isNull()) {
         QFile cacheFile(fileName);
         if (!cacheFile.open(QIODevice::ReadOnly)) {
             qDebug() << "open pixmap cache file failed, file name:" << fileName;

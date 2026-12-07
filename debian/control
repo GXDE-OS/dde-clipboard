@@ -2,33 +2,35 @@ Source: dde-clipboard
 Section: admin
 Priority: optional
 Maintainer: gfdgd xi <3025613752@qq.com>
-Build-Depends: debhelper (>= 8.0.0),
+Build-Depends: debhelper-compat (= 13),
  pkg-config,
- cmake,
- libdtk6widget-dev,
- libdtk6core-dev,
- libdtk6core-bin,
- libdtk6gui-dev,
+ cmake (>= 3.20),
  qt6-base-dev,
- qt6-base-private-dev,
- qt6-tools-dev-tools,
- libgio-qt-dev,
+ qt6-declarative-dev,
+ qt6-declarative-dev-tools,
+ qt6-l10n-tools,
+ libgxde-bernese-qt6-dev (>= 0.1.1),
  extra-cmake-modules,
  kwayland-dev,
+ libwayland-dev,
  systemd,
  systemd-dev | libsystemd-dev,
- libcups2-dev,
- libxcb-xkb-dev,
-Standards-Version: 3.9.5
-Homepage: https://github.com/linuxdeepin/dde-clipboard
+Standards-Version: 4.7.0
+Homepage: https://github.com/GXDE-OS/dde-clipboard
 
 Package: dde-clipboard
 Architecture: any
 Depends: ${shlibs:Depends},
  ${misc:Depends},
+ qml6-module-qtquick-controls-gxde,
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtquick-effects,
+ qml6-module-qtquick-window,
  deepin-daemon,
  startgxde,
  gxde-api
 Recommends: gxde-desktop
-Description: deepin desktop-environment - clipboard module
- Clipboard module of deepin desktop-environment
+Description: GXDE desktop environment - clipboard module (GXTK7)
+ Clipboard manager for GXDE OS built with Qt 6 Quick and GXTK7.

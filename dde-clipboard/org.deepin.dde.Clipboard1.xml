@@ -7,10 +7,13 @@
     </method>
     <method name="Hide">
     </method>
+    <method name="IsShown">
+      <arg type="b" direction="out"/>
+    </method>
     <property name="clipboardVisible" access="read" type="b">
     </property>
     <signal name="clipboardVisibleChanged">
-        <arg type="b" name="visible"/>
+      <arg type="b" name="visible"/>
     </signal>
   </interface>
 </node>

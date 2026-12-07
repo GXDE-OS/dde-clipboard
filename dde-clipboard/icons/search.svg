@@ -1,0 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 GXDE OS Contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
+  <circle cx="7.2" cy="7.2" r="4.5" stroke="#000000" stroke-width="1.4"/>
+  <path d="M10.6 10.6L13.6 13.6" stroke="#000000" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

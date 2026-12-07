@@ -1,142 +1,49 @@
-// SPDX-FileCopyrightText: 2018 - 2022 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2018 - 2026 UnionTech Software Technology Co., Ltd. & GXDE OS Contributors
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef CONSTANTS_H
 #define CONSTANTS_H
 
-#include <QSize>
-#include <QPixmap>
-#include <QPainter>
-#include <QPalette>
-#include <QBitmap>
-#include <QTimer>
+#include <QGuiApplication>
 #include <QIcon>
-#include <QApplication>
+#include <QSize>
+#include <QString>
+#include <QStringList>
 
-#define MAX(a,b) ((a) > (b) ? (a):(b))
-#define MIN(a,b) ((a) < (b) ? (a):(b))
+inline constexpr int WindowWidth = 328;
+inline constexpr int WindowMargin = 10;
+inline constexpr int WindowCornerRadius = 12;
+inline constexpr int PixmapWidth = 264;
+inline constexpr int PixmapHeight = 136;
+inline constexpr int FileIconSize = 64;
+inline constexpr int AnimationTime = 220;
+inline constexpr int MaxHistoryItems = 100;
 
-inline constexpr int WindowWidth = 300;
-inline constexpr int WindowMargin = 10;             //边距
-inline constexpr int WindowTitleHeight = 56;
-inline constexpr int ItemTitleHeight = 36;          //Item标题栏高度
-inline constexpr int ItemStatusBarHeight = 30;      //Item状态栏高度
-inline constexpr int ItemWidth = WindowWidth - 2 * WindowMargin;
-inline constexpr int ItemHeight = 200;
-inline constexpr int ItemMargin = 10;
-inline constexpr int PixmapWidth = 180;             //图像最大显示宽度
-inline constexpr int PixmapHeight = 100;            //图像最大显示高度
-inline constexpr int FileIconWidth = PixmapWidth;
-inline constexpr int FileIconHeight = PixmapHeight;
-inline constexpr int PixmapxStep = 15;
-inline constexpr int PixmapyStep = 5;
-inline constexpr int ContentMargin = 21;
-inline constexpr int TextContentTopMargin = 20;
-inline constexpr int AnimationTime = 300;           //ms
+inline const QString DBusClipBoardService = QStringLiteral("org.deepin.dde.Clipboard1");
+inline const QString DBusClipBoardPath = QStringLiteral("/org/deepin/dde/Clipboard1");
 
-static const QString DBusClipBoardService = "org.deepin.dde.Clipboard1";
-static const QString DBusClipBoardPath = "/org/deepin/dde/Clipboard1";
+inline const QString TextUriListLiteral = QStringLiteral("text/uri-list");
+inline const QString TextHtmlLiteral = QStringLiteral("text/html");
+inline const QString TextPlainLiteral = QStringLiteral("text/plain");
+inline const QString ApplicationXColorLiteral = QStringLiteral("application/x-color");
+inline const QString ApplicationXQtImageLiteral = QStringLiteral("application/x-qt-image");
 
-static const QString TextUriListLiteral QStringLiteral("text/uri-list");
-static const QString TextHtmlLiteral QStringLiteral("text/html");
-static const QString TextPlainLiteral QStringLiteral("text/plain");
-static const QString ApplicationXColorLiteral QStringLiteral("application/x-color");
-static const QString ApplicationXQtImageLiteral QStringLiteral("application/x-qt-image");
-
-typedef struct {
+struct FileIconData {
     QStringList cornerIconList;
     QIcon fileIcon;
-} FileIconData;
+};
 
-namespace  Globals {
-/*!
- * \~chinese \name GetScale
- * \~chinese \brief 获取缩放的比例
- * \~chinese \param size 当前所需要的大小
- * \~chinese \param targetWidth  目标宽度
- * \~chinese \param targetHeight 目标高度
- */
-static qreal GetScale(QSize size, int targetWidth, int targetHeight)
+namespace Globals {
+
+inline bool isWayland()
 {
-    qreal scale = 1.0;
-
-    if (size.width() >= size.height() * (targetWidth * 1.0 / targetHeight)) {
-        scale = size.width() * 1.0 / targetWidth;
-    } else {
-        scale = size.height() * 1.0 / targetHeight;
+    if (!QGuiApplication::instance()) {
+        return qEnvironmentVariable("XDG_SESSION_TYPE").contains(QStringLiteral("wayland"), Qt::CaseInsensitive);
     }
-
-    return scale;
+    return QGuiApplication::platformName().contains(QStringLiteral("wayland"), Qt::CaseInsensitive);
 }
 
-/*!
- * \~chinese \name pixmapScaled
- * \~chinese \brief 图片缩放
- * \~chinese \param pixmap 源pixmap数据
- * \~chinese \return 返回一个宽度为180,高度为100的图片,并且缩放比例不变
- */
-inline QPixmap pixmapScaled(const QPixmap &pixmap)
-{
-    if (pixmap.isNull())
-        return pixmap;
-    qreal scale = Globals::GetScale(pixmap.size(), PixmapWidth, PixmapHeight);
-    return pixmap.scaled(pixmap.size() / scale, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-}
+} // namespace Globals
 
-/*!
- * \~chinese \name GetRoundPixmap
- * \~chinese \brief 获取一张带有圆角的图片，边框颜色为系统调色板中的Base颜色（加透明度）
- * \~chinese \param pix 源pixmap数据
- * \~chinese \param borderColor 边框颜色
- * \~chinese \return 如果pix为空返回一个空的图片,如果不为空返回调整后的图片.
- */
-inline QPixmap GetRoundPixmap(const QPixmap &pix, QColor borderColor)
-{
-    if (pix.isNull()) {
-        return QPixmap();
-    }
-
-    int radius = 10;
-    int borderWidth = 10;
-//    if (pix.width() > pix.height()) {
-//        radius = int(8 * 1.0 / PixmapWidth * pix.width());
-//        borderWidth = int(10 * 1.0 / PixmapWidth * pix.width());
-//    } else {
-//        radius = int(8 * 1.0 / PixmapHeight * pix.height());
-//        borderWidth = int(10 * 1.0 / PixmapHeight * pix.height());
-//    }
-
-    QPixmap pixmap = pix;
-    //绘制边框
-    QPainter pixPainter(&pixmap);
-    pixPainter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-    borderColor.setAlpha(60);
-    pixPainter.setPen(QPen(borderColor, borderWidth));
-    pixPainter.setBrush(Qt::transparent);
-    pixPainter.drawRoundedRect(pixmap.rect(), radius, radius);
-
-    //设置圆角
-    QSize size(pixmap.size());
-    QBitmap mask(size);
-    QPainter painter(&mask);
-    painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-    painter.fillRect(mask.rect(), Qt::color0);
-    painter.setBrush(Qt::color1);
-    painter.drawRoundedRect(mask.rect(), radius, radius);
-
-    //遮罩
-    QPixmap image = pixmap;
-    image.setMask(mask);
-    return image;
-}
-
-static bool isWayland()
-{
-    //! 该函数只能在QApplication之后调用才能返回有效的值，在此之前platformName会返回空值
-    static bool wayland = QApplication::platformName() == "wayland";
-
-    return wayland;
-}
-} ;
 #endif // CONSTANTS_H

@@ -1,89 +1,100 @@
-// SPDX-FileCopyrightText: 2018 - 2022 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2018 - 2026 UnionTech Software Technology Co., Ltd. & GXDE OS Contributors
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef ITEMDATA_H
 #define ITEMDATA_H
 
+#include <QByteArray>
 #include <QDateTime>
-#include <QIcon>
+#include <QImage>
+#include <QList>
+#include <QMap>
 #include <QMimeData>
 #include <QObject>
-#include <QPixmap>
+#include <QSize>
+#include <QString>
+#include <QStringList>
 #include <QUrl>
-#include <QDBusArgument>
-#include <QTextLayout>
+#include <QVariant>
+
 #include "constants.h"
 #include "dbus/iteminfo.h"
 
-/*!
- * ~chinese \class ItemData
- * ~chinese \brief 存放每个剪切块中的数据
- */
 class ItemData : public QObject
 {
     Q_OBJECT
 public:
-    explicit ItemData(const QByteArray &buf);
+    explicit ItemData(quint64 id, const QByteArray &buf, QObject *parent = nullptr);
+    explicit ItemData(quint64 id, const QMimeData *mimeData, QObject *parent = nullptr);
+    explicit ItemData(quint64 id, DataType type, QObject *parent = nullptr);
 
-    /*!
-     * \~chinese \brief 提供剪切块属性的接口
-     */
-    QString title();                            // 类型名称
-    QString subTitle();                         // 字符数，像素信息，文件名称（多个文件显示XXX等X个文件）
-    const QList<QUrl> &urls();                  // 文件链接
-    const QDateTime &time();                    // 复制时间
-    const QString &text();                      // 内容预览
-    QStringList get_text() const {
-        return m_text_list;
-    };
-    QSize sizeHint(int height);
+    static ItemData *createText(quint64 id, const QString &text, const QString &html = QString(), QObject *parent = nullptr);
+    static ItemData *createImage(quint64 id, const QImage &image, const QUrl &cacheUrl = QUrl(), QObject *parent = nullptr);
+    static ItemData *createFiles(quint64 id, const QList<QUrl> &urls, QObject *parent = nullptr);
 
-    int itemHeight(int fontHeight);
-    inline bool dataEnabled() { return m_enable; }
+    static ItemInfo decodeBuffer(const QByteArray &buf);
+
+    quint64 id() const { return m_id; }
+    DataType type() const { return m_type; }
+    bool isValid() const { return m_type != Unknown; }
+
+    QString title() const;
+    QString subTitle() const;
+    QString relativeTimeString(const QDateTime &now = QDateTime::currentDateTime()) const;
+
+    const QString &text() const { return m_text; }
+    QString previewText() const;
+    const QString &html() const { return m_html; }
+    bool isHtml() const { return m_isHtml; }
+    bool isLongText() const;
+
+    const QList<QUrl> &urls() const { return m_urls; }
+    QStringList fileNames() const;
+    QString fileDirectory() const;
+    bool hasImageThumbnail() const;
+
+    const QDateTime &time() const { return m_createTime; }
+    void setTime(const QDateTime &time) { m_createTime = time; }
+
+    bool dataEnabled() const { return m_enable; }
     void setDataEnabled(bool enable) { m_enable = enable; }
+    bool recheckFileAvailability();
 
-    void setPixmap(const QPixmap &pixmap);
-    QPixmap pixmap();                           // 缩略图
-    const DataType &type() {return m_type;}
-    const QVariant &imageData();
-    const QMap<QString, QByteArray> &formatMap();
-    void saveFileIcons(const QList<QPixmap> &list);
-    const QList<QPixmap> &FileIcons();          //IconDataList没有数据时再使用FileIcons
-    const QList<FileIconData> &IconDataList();  //优先使用IconDataList
-    const QSize &pixSize() const;               //返回m_variantImage中pixmap原始size
+    bool isPinned() const { return m_pinned; }
+    void setPinned(bool pinned) { m_pinned = pinned; }
 
-    void remove();
-    void popTop();
+    const QString &fingerprint() const { return m_fingerprint; }
 
-Q_SIGNALS:
-    /*!
-     * \~chinese \name destroy
-     * \~chinese \brief 点击剪切块上的关闭按钮时会调用ItemData::remove函数,产生该信号后关联的槽函数
-     * \~chinese ClipboardModel::destroy会被执行删除数据
-     * \~chinese \param data 需要删除的数据
-     */
-    void destroy(ItemData *data);
-    /*!
-     * \~chinese \name reborn
-     * \~chinese \brief 双击剪切块时会发出该信号,会执行ItemData::popTop函数,发出ItemData::reborn
-     * \~chinese 的信号,产生该信号后会将当前数据项置顶
-     * \~chinese \param data 需要置顶的数据
-     */
-    void reborn(ItemData *data);
+    const QVariant &imageData() const { return m_variantImage; }
+    const QImage &previewImage() const { return m_previewImage; }
+    const QSize &pixSize() const { return m_pixSize; }
+    const QMap<QString, QByteArray> &formatMap() const { return m_formatMap; }
+    const QList<FileIconData> &iconDataList() const { return m_iconDataList; }
+
+    QByteArray toLoaderBuffer() const;
+    QMimeData *toMimeData() const;
 
 private:
+    void computeFingerprint();
+    void prepareImagePreview();
+    static QString extractPlainFromHtml(const QString &html);
+
+    quint64 m_id = 0;
     QMap<QString, QByteArray> m_formatMap;
     DataType m_type = Unknown;
     QList<QUrl> m_urls;
     QVariant m_variantImage;
+    QImage m_previewImage;
     QSize m_pixSize;
     QString m_text;
-    QStringList m_text_list;
-    bool m_enable;
+    QString m_html;
+    bool m_isHtml = false;
+    bool m_enable = true;
+    bool m_pinned = false;
     QDateTime m_createTime;
     QList<FileIconData> m_iconDataList;
-    QPixmap m_thumnail;
-    QList<QPixmap> m_fileIcons;
+    QString m_fingerprint;
 };
+
 #endif // ITEMDATA_H

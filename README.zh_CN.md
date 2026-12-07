@@ -1,47 +1,40 @@
 # dde-clipboard
 
-dde-clipboard 是一个设计精美、简单的剪贴板管理组件。
+`dde-clipboard` 是 GXDE OS 的剪贴板管理组件，基于 Qt 6、Qt Quick、[GXTK7](https://github.com/GXDE-OS/GXTK7)（`QtQuick.Controls.Gxde`）与 [gxde-bernese](https://github.com/GXDE-OS/gxde-bernese) 构建。
+
+## 主要特性
+
+- 完整保留 `org.deepin.dde.Clipboard1`（`/org/deepin/dde/Clipboard1`）D-Bus 接口（`Toggle`、`Show`、`Hide`、`IsShown`、`clipboardVisible`、`clipboardVisibleChanged`）
+- 兼容 `dde-clipboard-daemon`（`org.deepin.dde.ClipboardLoader1`）并支持直接监听 `QClipboard` 回退
+- 支持纯文本、HTML 富文本、图片（缩略图预览与原图回写）及单/多文件记录
+- 支持去重、置顶/取消置顶、关键词搜索与类型筛选、长文本展开/收起、单条删除、清空及完整键盘导航
+- 通过 GXTK7 `GxdeTheme` 与 `gxde-bernese` 原生支持浅色/深色主题同步、贴边抽屉定位与窗口背景模糊
 
 ## 依赖
-请查看“debian/control”文件中提供的“Depends”。
 
 ### 编译依赖
-请查看“debian/control”文件中提供的“Build-Depends”。
 
-## 安装
+- CMake >= 3.20
+- Qt 6（`Core`、`Gui`、`Qml`、`Quick`、`QuickControls2`、`DBus`、`Concurrent`、`LinguistTools`、`Test`）
+- `libgxde-bernese-qt6-dev`（`GxdeBerneseQt6` >= 0.1.1）
+- `extra-cmake-modules`、`kwayland-dev`、`libwayland-dev`
 
-### 构建过程
+### 运行依赖
 
-1. 确保已经安装了所有的编译依赖
+- `qml6-module-qtquick-controls-gxde`（GXTK7）
+- `libgxde-bernese-qt6-0`
+
+完整依赖列表请参见 `debian/control` 与 `arch/PKGBUILD`。
+
+## 构建与安装
+
 ```bash
-sudo apt build-dep dde-clipboard
+cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build
+ctest --test-dir build --output-on-failure
+sudo cmake --install build
 ```
-
-2. 构建
-```bash
-mkdir build
-cd build
-cmake ..
-make
-```
-
-3. 安装
-```bash
-sudo make install
-```
-## 帮助
-任何使用问题都可以通过以下方式寻求帮助：
-
-* [Matrix](https://matrix.to/#/#deepin-community:matrix.org)
-* [WiKi](https://wiki.deepin.org)
-* [官方论坛](https://bbs.deepin.org)
-* [开发者中心](https://github.com/linuxdeepin/developer-center/issues) 
-
-## 贡献指南
-
-我们鼓励您报告问题并做出更改
-
-- [开发者代码贡献指南](https://github.com/linuxdeepin/developer-center/wiki/Contribution-Guidelines-for-Developers) 
 
 ## 开源许可证
-dde-clipboard 在 [GPL-3.0-or-later](LICENSE) 下发布。
+
+`dde-clipboard` 在 [GPL-3.0-or-later](LICENSE) 许可下发布。

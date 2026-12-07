@@ -1,49 +1,40 @@
 # dde-clipboard
 
-dde-clipboard is a beautifully designed and simple clipboard management component developed by Deepin Technology.
+`dde-clipboard` is the clipboard manager component for GXDE OS, built with Qt 6, Qt Quick, [GXTK7](https://github.com/GXDE-OS/GXTK7) (`QtQuick.Controls.Gxde`), and [gxde-bernese](https://github.com/GXDE-OS/gxde-bernese).
+
+## Features
+
+- Full D-Bus compatibility (`org.deepin.dde.Clipboard1` / `/org/deepin/dde/Clipboard1` with `Toggle`, `Show`, `Hide`, `IsShown`, `clipboardVisible`, and `clipboardVisibleChanged`)
+- Seamless integration with `dde-clipboard-daemon` (`org.deepin.dde.ClipboardLoader1`) plus direct `QClipboard` fallback
+- Clipboard history for plain text, HTML/rich text, images (with thumbnails and original restoration), and single/multiple files
+- Deduplication, pin/unpin ordering, search and type filtering, long-text expand/collapse, single-item delete, clear unpinned/all, and full keyboard navigation
+- Native GXDE side-drawer placement, blur behind window, and automatic light/dark theme synchronization via `GxdeTheme` and `gxde-bernese`
 
 ## Dependencies
-You can also check the "Depends" provided in the `debian/control` file.
 
 ### Build dependencies
-You can also check the "Build-Depends" provided in the `debian/control` file.
 
-## Installation
+- CMake >= 3.20
+- Qt 6 (`Core`, `Gui`, `Qml`, `Quick`, `QuickControls2`, `DBus`, `Concurrent`, `LinguistTools`, `Test`)
+- `libgxde-bernese-qt6-dev` (`GxdeBerneseQt6` >= 0.1.1)
+- `extra-cmake-modules`, `kwayland-dev`, `libwayland-dev`
 
-### Build from source code
+### Runtime dependencies
 
-1. Make sure you have installed all dependencies.
+- `qml6-module-qtquick-controls-gxde` (GXTK7)
+- `libgxde-bernese-qt6-0`
+
+See `debian/control` and `arch/PKGBUILD` for the complete dependency lists.
+
+## Build & Install
+
 ```bash
-sudo apt build-dep dde-clipboard
+cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build
+ctest --test-dir build --output-on-failure
+sudo cmake --install build
 ```
-
-2. Build
-```bash
-mkdir build
-cd build
-cmake ..
-make
-```
-
-3. Install
-```bash
-sudo make install
-```
-
-## Getting help
-
-Any usage issues can ask for help via
-
-* [Matrix](https://matrix.to/#/#deepin-community:matrix.org)
-* [Forum](https://bbs.deepin.org)
-* [WiKi](https://wiki.deepin.org/)
-* [Developer Center](https://github.com/linuxdeepin/developer-center/issues) 
-
-## Getting involved
-
-We encourage you to report issues and contribute changes
-
-- [**Contribution guide for developers**](https://github.com/linuxdeepin/developer-center/wiki/Contribution-Guidelines-for-Developers-en) 
 
 ## License
-dde-clipboard is licensed under [GPL-3.0-or-later](LICENSE).
+
+`dde-clipboard` is licensed under [GPL-3.0-or-later](LICENSE).

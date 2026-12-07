@@ -45,6 +45,7 @@ Q_SIGNALS:
 private:
     QClipboard *m_board;
     QByteArray m_lastTimeStamp;
+    QString m_lastContentKey;
     QPixmap m_lastPix;
     WaylandCopyClient *m_waylandCopyClient;
 

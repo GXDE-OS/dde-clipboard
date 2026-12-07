@@ -3,35 +3,28 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include <QApplication>
+#include <QGuiApplication>
 #include <QDBusError>
 #include <QDBusConnection>
 
-#include <DLog>
-
 #include "clipboarddaemon.h"
-
-DCORE_USE_NAMESPACE
 
 int main(int argc, char *argv[])
 {
-    QApplication a(argc, argv);
+    QGuiApplication a(argc, argv);
     a.setOrganizationName("deepin");
     a.setApplicationName("dde-clipboard-daemon");
-
-    DLogManager::registerConsoleAppender();
-    DLogManager::registerFileAppender();
 
     const QString interface = "org.deepin.dde.daemon.Clipboard1";
     const QString path = "/org/deepin/dde/daemon/Clipboard1";
     if (!QDBusConnection::sessionBus().registerService(interface)) {
         qWarning() << "DBus register failed, error message:" << QDBusConnection::sessionBus().lastError().message();
-        exit(-1);
+        return -1;
     }
 
     ClipboardDaemon daemon;
     QDBusConnection::sessionBus().registerObject(path, &daemon, QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllSignals);
-    qDebug() << "Everything is ok!";
+    qDebug() << "dde-clipboard-daemon started";
 
     return a.exec();
 }

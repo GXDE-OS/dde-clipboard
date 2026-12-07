@@ -1,12 +1,12 @@
 # Maintainer: CharOfString <root@charofstring.cc>
 pkgname=dde-clipboard
-pkgver=6.6.2
+pkgver=7.0.0
 pkgrel=1
-pkgdesc='Clipboard manager for GXDE'
+pkgdesc='Clipboard manager for GXDE (Qt 6 / GXTK7)'
 arch=('x86_64' 'aarch64')
 url="https://github.com/GXDE-OS/dde-clipboard"
 license=('GPL-3.0-or-later' 'CC-BY-4.0' 'CC0-1.0')
-depends=('gxde-dtk6core' 'gxde-dtk6gui' 'gxde-dtk6widget' 'qt6-base' 'kwayland' 'gio-qt' 'wayland' 'libgcc'
+depends=('gxtk7' 'gxde-bernese' 'qt6-base' 'qt6-declarative' 'kwayland' 'wayland' 'libgcc'
          'libstdc++' 'glibc')
 makedepends=('git' 'cmake' 'ninja' 'pkgconf' 'qt6-tools' 'qt6-wayland' 'extra-cmake-modules' 'systemd')
 provides=("dde-clipboard-git=$pkgver")
@@ -23,7 +23,8 @@ _srcroot() {
 build() {
   cmake -B build -S "$(_srcroot)" -GNinja \
     -DCMAKE_BUILD_TYPE=None \
-    -DCMAKE_INSTALL_PREFIX=/usr
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DBUILD_TESTING=OFF
   ninja -C build
 }
 
