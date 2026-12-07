@@ -85,6 +85,17 @@ struct HasSetDesiredSize : std::false_type {};
 template <typename T>
 struct HasSetDesiredSize<T, std::void_t<decltype(std::declval<T *>()->setDesiredSize(QSize()))>> : std::true_type {};
 
+template <typename T>
+void applyDesiredSize(T *layer, const QSize &size)
+{
+    if constexpr (HasSetDesiredSize<T>::value) {
+        layer->setDesiredSize(size);
+    } else {
+        Q_UNUSED(layer)
+        Q_UNUSED(size)
+    }
+}
+
 template <typename T, typename = void>
 struct HasSetWantsToBeOnActiveScreen : std::false_type {};
 template <typename T>
@@ -104,6 +115,17 @@ template <typename T, typename = void>
 struct HasSetActivateOnShow : std::false_type {};
 template <typename T>
 struct HasSetActivateOnShow<T, std::void_t<decltype(std::declval<T *>()->setActivateOnShow(true))>> : std::true_type {};
+
+template <typename T>
+void applyActivateOnShow(T *layer, bool activate)
+{
+    if constexpr (HasSetActivateOnShow<T>::value) {
+        layer->setActivateOnShow(activate);
+    } else {
+        Q_UNUSED(layer)
+        Q_UNUSED(activate)
+    }
+}
 #endif
 } // namespace
 
@@ -193,12 +215,8 @@ bool ClipboardController::configureWaylandLayerShell()
     layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
     layer->setCloseOnDismissed(false);
 
-    if constexpr (HasSetDesiredSize<LayerShellQt::Window>::value) {
-        layer->setDesiredSize(QSize(WindowWidth, 0));
-    }
-    if constexpr (HasSetActivateOnShow<LayerShellQt::Window>::value) {
-        layer->setActivateOnShow(true);
-    }
+    applyDesiredSize(layer, QSize(WindowWidth, 0));
+    applyActivateOnShow(layer, true);
     applyActiveScreenConfig(layer);
 
     m_window->setMinimumWidth(WindowWidth);
