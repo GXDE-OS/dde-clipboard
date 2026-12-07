@@ -40,6 +40,7 @@ find_package(Qt6 REQUIRED COMPONENTS
 )
 find_package(Qt6 OPTIONAL_COMPONENTS LinguistTools)
 find_package(GxdeBerneseQt6 0.1.1 REQUIRED)
+find_package(LayerShellQt QUIET)
 
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 
@@ -133,6 +134,11 @@ target_link_libraries(gxde-clipboard-core PUBLIC
     Qt6::DBus
     GxdeBernese::Qt6
 )
+
+if (TARGET LayerShellQt::Interface)
+    target_link_libraries(gxde-clipboard-core PUBLIC LayerShellQt::Interface)
+    target_compile_definitions(gxde-clipboard-core PUBLIC HAVE_LAYERSHELLQT=1)
+endif()
 
 #----------------------------gxde-clipboard executable----------------------
 add_executable(gxde-clipboard

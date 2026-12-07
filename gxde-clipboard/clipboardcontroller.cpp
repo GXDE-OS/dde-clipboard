@@ -9,6 +9,10 @@
 #include <bernese/window_effects.h>
 #include <bernese/window_geometry.h>
 
+#ifdef HAVE_LAYERSHELLQT
+#include <LayerShellQt/Window>
+#endif
+
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusInterface>
@@ -17,15 +21,26 @@
 #include <QFont>
 #include <QFontMetrics>
 #include <QGuiApplication>
+#include <QMargins>
 #include <QPainter>
 #include <QPainterPath>
 #include <QVariantMap>
+
+#include <type_traits>
 
 namespace {
 constexpr int DockTop = 0;
 constexpr int DockRight = 1;
 constexpr int DockBottom = 2;
 constexpr int DockLeft = 3;
+
+// GXDE native daemon + legacy DDE15/20 + DDE23/V25 D-Bus names
+const QString GxdeDaemonDockService = QStringLiteral("top.gxde.daemon.dock");
+const QString GxdeDaemonDockPath = QStringLiteral("/top/gxde/daemon/dock");
+const QString LegacyDockService = QStringLiteral("com.deepin.dde.Dock");
+const QString LegacyDockPath = QStringLiteral("/com/deepin/dde/Dock");
+const QString LegacyDaemonDockService = QStringLiteral("com.deepin.dde.daemon.Dock");
+const QString LegacyDaemonDockPath = QStringLiteral("/com/deepin/dde/daemon/Dock");
 
 const QString DockService = QStringLiteral("org.deepin.dde.Dock1");
 const QString DockPath = QStringLiteral("/org/deepin/dde/Dock1");
@@ -37,6 +52,59 @@ const QString AppearanceService = QStringLiteral("org.deepin.dde.Appearance1");
 const QString AppearancePath = QStringLiteral("/org/deepin/dde/Appearance1");
 const QString XEventMonitorService = QStringLiteral("org.deepin.dde.XEventMonitor1");
 const QString XEventMonitorPath = QStringLiteral("/org/deepin/dde/XEventMonitor1");
+
+QRect parseDBusRectVariant(const QVariant &val)
+{
+    if (!val.isValid()) {
+        return {};
+    }
+    if (val.canConvert<QRect>()) {
+        return val.toRect();
+    }
+    if (val.canConvert<QDBusArgument>()) {
+        const auto arg = val.value<QDBusArgument>();
+        if (arg.currentType() == QDBusArgument::StructureType) {
+            qint32 x = 0;
+            qint32 y = 0;
+            quint32 w = 0;
+            quint32 h = 0;
+            arg.beginStructure();
+            arg >> x >> y >> w >> h;
+            arg.endStructure();
+            if (w > 0 && h > 0) {
+                return QRect(x, y, static_cast<int>(w), static_cast<int>(h));
+            }
+        }
+    }
+    return {};
+}
+
+#ifdef HAVE_LAYERSHELLQT
+template <typename T, typename = void>
+struct HasSetDesiredSize : std::false_type {};
+template <typename T>
+struct HasSetDesiredSize<T, std::void_t<decltype(std::declval<T *>()->setDesiredSize(QSize()))>> : std::true_type {};
+
+template <typename T, typename = void>
+struct HasSetWantsToBeOnActiveScreen : std::false_type {};
+template <typename T>
+struct HasSetWantsToBeOnActiveScreen<T, std::void_t<decltype(std::declval<T *>()->setWantsToBeOnActiveScreen(true))>> : std::true_type {};
+
+template <typename T>
+void applyActiveScreenConfig(T *layer)
+{
+    if constexpr (HasSetWantsToBeOnActiveScreen<T>::value) {
+        layer->setWantsToBeOnActiveScreen(true);
+    } else {
+        layer->setScreenConfiguration(T::ScreenFromCompositor);
+    }
+}
+
+template <typename T, typename = void>
+struct HasSetActivateOnShow : std::false_type {};
+template <typename T>
+struct HasSetActivateOnShow<T, std::void_t<decltype(std::declval<T *>()->setActivateOnShow(true))>> : std::true_type {};
+#endif
 } // namespace
 
 ClipboardController::ClipboardController(ClipboardImageProvider *imageProvider,
@@ -79,6 +147,10 @@ void ClipboardController::attachWindow(QQuickWindow *window)
         return;
     }
 
+    if (Globals::isWayland()) {
+        m_usingLayerShell = configureWaylandLayerShell();
+    }
+
     connect(m_window, &QWindow::visibleChanged, this, &ClipboardController::onWindowVisibleChanged);
     connect(m_window, &QWindow::activeChanged, this, &ClipboardController::onWindowActiveChanged);
     connect(m_window, &QWindow::widthChanged, this, &ClipboardController::refreshWindowEffects);
@@ -86,6 +158,66 @@ void ClipboardController::attachWindow(QQuickWindow *window)
 
     refreshWindowEffects();
     updateGeometry();
+}
+
+bool ClipboardController::configureWaylandLayerShell()
+{
+#ifdef HAVE_LAYERSHELLQT
+    if (!m_window || !Globals::isWayland()) {
+        return false;
+    }
+
+    // Avoid Qt::Tool on Wayland layer-shell windows so QtWayland always creates
+    // a top-level zwlr_layer_surface_v1 instead of a transient/popup surface.
+    const Qt::WindowFlags desiredFlags = Qt::Window | Qt::FramelessWindowHint;
+    if (m_window->flags() != desiredFlags) {
+        m_window->setFlags(desiredFlags);
+    }
+
+    LayerShellQt::Window *layer = LayerShellQt::Window::get(m_window);
+    if (!layer) {
+        return false;
+    }
+
+    // Use wlr-layer-shell (exclusiveZone = 0, anchored Top+Bottom+Left) so Wayland
+    // compositors like flake-wm automatically fit the drawer inside the usable area
+    // between gxde-top-panel and gxde-dock without ever being overlapped by either.
+    layer->setScope(QStringLiteral("gxde-clipboard"));
+    layer->setLayer(LayerShellQt::Window::LayerTop);
+    layer->setAnchors(LayerShellQt::Window::Anchors(
+        LayerShellQt::Window::AnchorLeft
+        | LayerShellQt::Window::AnchorTop
+        | LayerShellQt::Window::AnchorBottom));
+    layer->setExclusiveZone(0);
+    layer->setMargins(QMargins(WindowMargin, WindowMargin, 0, WindowMargin));
+    layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+    layer->setCloseOnDismissed(false);
+
+    if constexpr (HasSetDesiredSize<LayerShellQt::Window>::value) {
+        layer->setDesiredSize(QSize(WindowWidth, 0));
+    }
+    if constexpr (HasSetActivateOnShow<LayerShellQt::Window>::value) {
+        layer->setActivateOnShow(true);
+    }
+    applyActiveScreenConfig(layer);
+
+    m_window->setMinimumWidth(WindowWidth);
+    m_window->setMaximumWidth(WindowWidth);
+    m_window->setMinimumHeight(240);
+    m_window->setMaximumHeight(16777215);
+
+    // Provide a sensible initial height before first map in case the Wayland
+    // compositor lacks wlr-layer-shell and Qt falls back to xdg-shell.
+    if (!m_window->isVisible()) {
+        const QRect fallbackRect = computeDrawerGeometry();
+        if (fallbackRect.isValid() && !fallbackRect.isEmpty()) {
+            m_window->resize(WindowWidth, fallbackRect.height());
+        }
+    }
+    return true;
+#else
+    return false;
+#endif
 }
 
 bool ClipboardController::clipboardVisible() const
@@ -340,6 +472,13 @@ void ClipboardController::updateGeometry()
         return;
     }
 
+    if (m_usingLayerShell) {
+        // Compositor (e.g. flake-wm) sizes height dynamically to the usable area
+        // between top panel and dock via wlr-layer-shell Top+Bottom anchors.
+        configureWaylandLayerShell();
+        return;
+    }
+
     QScreen *screen = nullptr;
     const QRect rect = computeDrawerGeometry(&screen);
     if (!rect.isValid() || rect.isEmpty()) {
@@ -370,7 +509,9 @@ void ClipboardController::refreshWindowEffects()
     }
 
     const int radius = cornerRadius();
-    bernese::window_effects::SetNoTitleBar(m_window, true);
+    if (!m_usingLayerShell) {
+        bernese::window_effects::SetNoTitleBar(m_window, true);
+    }
     if (radius > 0) {
         bernese::window_effects::SetWindowRadius(m_window, radius);
     }
@@ -486,18 +627,34 @@ void ClipboardController::unregisterXEventMonitor()
 ClipboardController::DockState ClipboardController::queryDockState() const
 {
     DockState state;
+    auto bus = QDBusConnection::sessionBus();
 
-    QDBusInterface dockInter(DockService, DockPath, DockService, QDBusConnection::sessionBus());
-    if (dockInter.isValid()) {
-        const QVariant geom = dockInter.property("geometry");
-        if (geom.canConvert<QRect>()) {
-            state.geometry = geom.toRect();
+    // 1. Query dock geometry from frontend (com.deepin.dde.Dock or org.deepin.dde.Dock1)
+    for (const auto &pair : {
+             std::pair{LegacyDockService, LegacyDockPath},
+             std::pair{DockService, DockPath},
+         }) {
+        QDBusInterface dockInter(pair.first, pair.second, pair.first, bus);
+        if (dockInter.isValid()) {
+            const QRect geom = parseDBusRectVariant(dockInter.property("geometry"));
+            if (geom.isValid() && !geom.isEmpty()) {
+                state.geometry = geom;
+                break;
+            }
         }
     }
 
-    QDBusInterface daemonDock(DaemonDockService, DaemonDockPath, DaemonDockService,
-                              QDBusConnection::sessionBus());
-    if (daemonDock.isValid()) {
+    // 2. Query dock position, display mode, and FrontendWindowRect fallback from daemon
+    //    (GXDE native top.gxde.daemon.dock -> DDE15/20 com.deepin.dde.daemon.Dock -> DDE23 org.deepin.dde.daemon.Dock1)
+    for (const auto &pair : {
+             std::pair{GxdeDaemonDockService, GxdeDaemonDockPath},
+             std::pair{LegacyDaemonDockService, LegacyDaemonDockPath},
+             std::pair{DaemonDockService, DaemonDockPath},
+         }) {
+        QDBusInterface daemonDock(pair.first, pair.second, pair.first, bus);
+        if (!daemonDock.isValid()) {
+            continue;
+        }
         const QVariant pos = daemonDock.property("Position");
         if (pos.isValid()) {
             state.position = pos.toInt();
@@ -506,6 +663,13 @@ ClipboardController::DockState ClipboardController::queryDockState() const
         if (mode.isValid()) {
             state.displayMode = mode.toInt();
         }
+        if (state.geometry.isEmpty()) {
+            const QRect rect = parseDBusRectVariant(daemonDock.property("FrontendWindowRect"));
+            if (rect.isValid() && !rect.isEmpty()) {
+                state.geometry = rect;
+            }
+        }
+        break;
     }
 
     return state;
@@ -527,33 +691,29 @@ QScreen *ClipboardController::targetScreenForDock(const QRect &dockGeom) const
     return QGuiApplication::primaryScreen();
 }
 
-QRect ClipboardController::computeDrawerGeometry(QScreen **outScreen) const
+QRect ClipboardController::computeDrawerRect(const QRect &screenGeom,
+                                             const QRect &availableGeom,
+                                             const DockState &dock,
+                                             qreal dpr)
 {
-    const DockState dock = queryDockState();
-    QScreen *screen = targetScreenForDock(dock.geometry);
-    if (outScreen) {
-        *outScreen = screen;
-    }
-    if (!screen) {
-        return QRect(WindowMargin, WindowMargin, WindowWidth, 680);
-    }
-
-    QRect rect = screen->geometry();
-    const qreal dpr = qMax<qreal>(1.0, screen->devicePixelRatio());
+    const qreal scale = qMax<qreal>(1.0, dpr);
     QRect dockRect = dock.geometry;
     if (dockRect.isValid() && !dockRect.isEmpty()) {
-        dockRect = QRect(qRound(dockRect.x() / dpr),
-                         qRound(dockRect.y() / dpr),
-                         qRound(dockRect.width() / dpr),
-                         qRound(dockRect.height() / dpr));
-    } else {
-        // Fallback to Qt's availableGeometry when DDE dock DBus is not running
-        rect = screen->availableGeometry();
+        dockRect = QRect(qRound(dockRect.x() / scale),
+                         qRound(dockRect.y() / scale),
+                         qRound(dockRect.width() / scale),
+                         qRound(dockRect.height() / scale));
     }
+
+    // Prefer availableGeometry() so top panels (e.g. gxde-top-panel) and dock struts are respected.
+    QRect rect = (availableGeom.isValid() && !availableGeom.isEmpty()) ? availableGeom : screenGeom;
+    const bool availableAlreadyTrimmed = (rect != screenGeom);
 
     rect.setWidth(WindowWidth);
 
-    if (dockRect.isValid() && !dockRect.isEmpty()) {
+    // If the platform did not trim availableGeometry (e.g. non-layer-shell Wayland or WM without struts),
+    // subtract the D-Bus dock geometry explicitly.
+    if (!availableAlreadyTrimmed && dockRect.isValid() && !dockRect.isEmpty()) {
         switch (dock.position) {
         case DockTop:
             rect.moveTop(rect.top() + dockRect.height());
@@ -575,8 +735,8 @@ QRect ClipboardController::computeDrawerGeometry(QScreen **outScreen) const
     rect -= QMargins(0, WindowMargin, 0, WindowMargin);
     rect.moveLeft(rect.left() + WindowMargin);
 
-    // Extra margin for Fashion Mode dock when visible
-    if (dock.displayMode == 0 && dockRect.width() * dockRect.height() > 0) {
+    // Extra breathing room for Fashion Mode dock when visible and not already padded
+    if (!availableAlreadyTrimmed && dock.displayMode == 0 && dockRect.width() * dockRect.height() > 0) {
         switch (dock.position) {
         case DockTop:
             rect -= QMargins(0, WindowMargin, 0, 0);
@@ -592,8 +752,25 @@ QRect ClipboardController::computeDrawerGeometry(QScreen **outScreen) const
         }
     }
 
-    rect.setHeight(qMax(360, rect.height()));
+    rect.setHeight(qMax(240, rect.height()));
     return rect;
+}
+
+QRect ClipboardController::computeDrawerGeometry(QScreen **outScreen) const
+{
+    const DockState dock = queryDockState();
+    QScreen *screen = targetScreenForDock(dock.geometry);
+    if (outScreen) {
+        *outScreen = screen;
+    }
+    if (!screen) {
+        return QRect(WindowMargin, WindowMargin, WindowWidth, 680);
+    }
+
+    return computeDrawerRect(screen->geometry(),
+                             screen->availableGeometry(),
+                             dock,
+                             screen->devicePixelRatio());
 }
 
 double ClipboardController::queryAppearanceOpacity() const
@@ -616,15 +793,18 @@ void ClipboardController::connectDesktopServices()
 {
     auto bus = QDBusConnection::sessionBus();
 
-    bus.connect(DockService, DockPath,
-                QStringLiteral("org.freedesktop.DBus.Properties"),
-                QStringLiteral("PropertiesChanged"),
-                this, SLOT(onDockPropertiesChanged(QDBusMessage)));
-
-    bus.connect(DaemonDockService, DaemonDockPath,
-                QStringLiteral("org.freedesktop.DBus.Properties"),
-                QStringLiteral("PropertiesChanged"),
-                this, SLOT(onDockPropertiesChanged(QDBusMessage)));
+    for (const auto &pair : {
+             std::pair{GxdeDaemonDockService, GxdeDaemonDockPath},
+             std::pair{LegacyDockService, LegacyDockPath},
+             std::pair{LegacyDaemonDockService, LegacyDaemonDockPath},
+             std::pair{DockService, DockPath},
+             std::pair{DaemonDockService, DaemonDockPath},
+         }) {
+        bus.connect(pair.first, pair.second,
+                    QStringLiteral("org.freedesktop.DBus.Properties"),
+                    QStringLiteral("PropertiesChanged"),
+                    this, SLOT(onDockPropertiesChanged(QDBusMessage)));
+    }
 
     bus.connect(DisplayService, DisplayPath, DisplayService,
                 QStringLiteral("PrimaryRectChanged"),
@@ -636,7 +816,20 @@ void ClipboardController::connectDesktopServices()
                 this, SLOT(onAppearancePropertiesChanged(QDBusMessage)));
 
     if (QGuiApplication::instance()) {
-        connect(qGuiApp, &QGuiApplication::screenAdded, this, &ClipboardController::updateGeometry);
+        auto watchScreen = [this](QScreen *s) {
+            if (!s) {
+                return;
+            }
+            connect(s, &QScreen::geometryChanged, this, &ClipboardController::updateGeometry, Qt::UniqueConnection);
+            connect(s, &QScreen::availableGeometryChanged, this, &ClipboardController::updateGeometry, Qt::UniqueConnection);
+        };
+        for (QScreen *s : QGuiApplication::screens()) {
+            watchScreen(s);
+        }
+        connect(qGuiApp, &QGuiApplication::screenAdded, this, [this, watchScreen](QScreen *s) {
+            watchScreen(s);
+            updateGeometry();
+        });
         connect(qGuiApp, &QGuiApplication::screenRemoved, this, &ClipboardController::updateGeometry);
         connect(qGuiApp, &QGuiApplication::primaryScreenChanged, this, &ClipboardController::updateGeometry);
     }

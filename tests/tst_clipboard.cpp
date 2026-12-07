@@ -43,6 +43,7 @@ private Q_SLOTS:
     void testDoubleClickReplacesSystemClipboard();
     void testLoaderBufferRoundtrip();
     void testControllerAndDbusInterface();
+    void testDrawerUsableAreaCalculation();
     void testGxtk7QmlLoading();
 };
 
@@ -463,6 +464,39 @@ void TestClipboard::testControllerAndDbusInterface()
         bus.unregisterObject(legacyTestPath);
         bus.unregisterObject(gxdeTestPath);
     }
+}
+
+void TestClipboard::testDrawerUsableAreaCalculation()
+{
+    const QRect fullScreen(0, 0, 1920, 1080);
+
+    // Case 1: availableGeometry already excludes gxde-top-panel (30px) and gxde-dock (48px)
+    const QRect trimmedAvailable(0, 30, 1920, 1080 - 30 - 48);
+    ClipboardController::DockState bottomDock;
+    bottomDock.geometry = QRect(0, 1032, 1920, 48);
+    bottomDock.position = 2; // Bottom
+    bottomDock.displayMode = 1;
+
+    const QRect r1 = ClipboardController::computeDrawerRect(fullScreen, trimmedAvailable, bottomDock, 1.0);
+    QCOMPARE(r1.x(), WindowMargin);
+    QCOMPARE(r1.y(), 30 + WindowMargin);
+    QCOMPARE(r1.width(), WindowWidth);
+    QCOMPARE(r1.height(), (1080 - 30 - 48) - 2 * WindowMargin);
+
+    // Case 2: platform did not trim availableGeometry (available == full), fallback subtracts D-Bus dock
+    const QRect r2 = ClipboardController::computeDrawerRect(fullScreen, fullScreen, bottomDock, 1.0);
+    QCOMPARE(r2.x(), WindowMargin);
+    QCOMPARE(r2.y(), WindowMargin);
+    QCOMPARE(r2.height(), (1080 - 48) - 2 * WindowMargin);
+
+    // Case 3: left-mounted dock shifts drawer right without overlapping dock
+    ClipboardController::DockState leftDock;
+    leftDock.geometry = QRect(0, 0, 56, 1080);
+    leftDock.position = 3; // Left
+    leftDock.displayMode = 1;
+    const QRect r3 = ClipboardController::computeDrawerRect(fullScreen, fullScreen, leftDock, 1.0);
+    QCOMPARE(r3.x(), 56 + WindowMargin);
+    QCOMPARE(r3.height(), 1080 - 2 * WindowMargin);
 }
 
 void TestClipboard::testGxtk7QmlLoading()

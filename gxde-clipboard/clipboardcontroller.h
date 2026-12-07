@@ -33,6 +33,17 @@ class ClipboardController : public QObject
     Q_PROPERTY(bool draggingExternal READ draggingExternal NOTIFY draggingExternalChanged)
 
 public:
+    struct DockState {
+        QRect geometry;
+        int position = 2;    // 0: Top, 1: Right, 2: Bottom, 3: Left
+        int displayMode = 1; // 0: Fashion, 1: Efficient
+    };
+
+    static QRect computeDrawerRect(const QRect &screenGeom,
+                                   const QRect &availableGeom,
+                                   const DockState &dock,
+                                   qreal dpr = 1.0);
+
     explicit ClipboardController(ClipboardImageProvider *imageProvider = nullptr,
                                  bool monitorSystem = true,
                                  QObject *parent = nullptr);
@@ -92,12 +103,7 @@ private Q_SLOTS:
     void unregisterXEventMonitor();
 
 private:
-    struct DockState {
-        QRect geometry;
-        int position = 2;    // 0: Top, 1: Right, 2: Bottom, 3: Left
-        int displayMode = 1; // 0: Fashion, 1: Efficient
-    };
-
+    bool configureWaylandLayerShell();
     DockState queryDockState() const;
     QScreen *targetScreenForDock(const QRect &dockGeom) const;
     QRect computeDrawerGeometry(QScreen **outScreen = nullptr) const;
@@ -114,6 +120,7 @@ private:
     bool m_visible = false;
     bool m_alwaysShow = false;
     bool m_draggingExternal = false;
+    bool m_usingLayerShell = false;
     bool m_compositing = false;
     bool m_blurSupported = false;
     double m_panelOpacity = 0.88;
