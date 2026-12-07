@@ -201,6 +201,11 @@ ItemData *ClipboardModel::itemAt(int row) const
     return m_items.at(row);
 }
 
+ItemData *ClipboardModel::itemById(quint64 id) const
+{
+    return itemAt(indexOfId(id));
+}
+
 int ClipboardModel::indexOfId(quint64 id) const
 {
     for (int i = 0; i < m_items.size(); ++i) {
@@ -347,6 +352,50 @@ bool ClipboardModel::removeAt(int row)
 bool ClipboardModel::removeById(quint64 id)
 {
     return removeAt(indexOfId(id));
+}
+
+bool ClipboardModel::moveItem(int fromRow, int toRow)
+{
+    if (fromRow < 0 || fromRow >= m_items.size()) {
+        return false;
+    }
+    toRow = qBound(0, toRow, m_items.size() - 1);
+    if (fromRow == toRow) {
+        return false;
+    }
+
+    ItemData *item = m_items.at(fromRow);
+    const int currentPinned = pinnedCount();
+    const bool wasPinned = item->isPinned();
+    bool newPinned = wasPinned;
+
+    // Preserve contiguous pinned-at-top invariant while allowing seamless drag across sections:
+    // - Dragging an unpinned item into [0 .. currentPinned - 1] pins it.
+    // - Dragging a pinned item to >= currentPinned unpins it.
+    if (!wasPinned && toRow < currentPinned) {
+        newPinned = true;
+    } else if (wasPinned && toRow >= currentPinned) {
+        newPinned = false;
+    }
+
+    moveItemRow(fromRow, toRow);
+
+    if (newPinned != wasPinned) {
+        item->setPinned(newPinned);
+        const int finalRow = m_items.indexOf(item);
+        if (finalRow >= 0) {
+            const QModelIndex idx = index(finalRow);
+            Q_EMIT dataChanged(idx, idx, {PinnedRole});
+        }
+        Q_EMIT countChanged();
+    }
+
+    return true;
+}
+
+bool ClipboardModel::moveItemById(quint64 id, int toRow)
+{
+    return moveItem(indexOfId(id), toRow);
 }
 
 bool ClipboardModel::togglePin(int row)

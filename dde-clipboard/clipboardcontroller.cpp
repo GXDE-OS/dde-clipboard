@@ -13,7 +13,12 @@
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusReply>
+#include <QDrag>
+#include <QFont>
+#include <QFontMetrics>
 #include <QGuiApplication>
+#include <QPainter>
+#include <QPainterPath>
 #include <QVariantMap>
 
 namespace {
@@ -182,6 +187,153 @@ bool ClipboardController::IsShown() const
     return clipboardVisible();
 }
 
+QMimeData *ClipboardController::createDragMimeData(quint64 id) const
+{
+    ItemData *item = m_model ? m_model->itemById(id) : nullptr;
+    if (!item || !item->dataEnabled()) {
+        return nullptr;
+    }
+    if (item->type() == File && !item->recheckFileAvailability()) {
+        const int row = m_model->indexOfId(id);
+        if (row >= 0) {
+            const QModelIndex idx = m_model->index(row);
+            Q_EMIT m_model->dataChanged(idx, idx, {ClipboardModel::EnabledRole, ClipboardModel::SubTitleRole});
+        }
+        return nullptr;
+    }
+    return item->toMimeData();
+}
+
+QPixmap ClipboardController::renderDragPreview(const ItemData *item) const
+{
+    if (!item) {
+        return {};
+    }
+
+    const qreal dpr = m_window ? qMax<qreal>(1.0, m_window->devicePixelRatio()) : 1.0;
+    const QSize logicalSize(240, item->type() == Image ? 92 : 68);
+    QPixmap pix(logicalSize * dpr);
+    pix.setDevicePixelRatio(dpr);
+    pix.fill(Qt::transparent);
+
+    const bool dark = (m_themeOverride == QLatin1String("dark"));
+    const QColor bg = dark ? QColor(42, 44, 50, 238) : QColor(255, 255, 255, 242);
+    const QColor border = QColor(44, 167, 248, 210);
+    const QColor titleColor = dark ? QColor(255, 255, 255) : QColor(28, 30, 34);
+    const QColor subColor = dark ? QColor(185, 190, 200) : QColor(102, 108, 118);
+
+    QPainter p(&pix);
+    p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform | QPainter::TextAntialiasing);
+
+    const QRectF cardRect(2.0, 2.0, logicalSize.width() - 4.0, logicalSize.height() - 4.0);
+    QPainterPath path;
+    path.addRoundedRect(cardRect, 8.0, 8.0);
+    p.fillPath(path, bg);
+    p.setPen(QPen(border, 1.5));
+    p.drawPath(path);
+
+    if (item->type() == Image && !item->previewImage().isNull()) {
+        const QImage thumb = item->previewImage();
+        const QRectF imgBox(10.0, 10.0, 96.0, logicalSize.height() - 20.0);
+        const QSizeF scaled = QSizeF(thumb.size()).scaled(imgBox.size(), Qt::KeepAspectRatio);
+        const QRectF drawRect(imgBox.left() + (imgBox.width() - scaled.width()) / 2.0,
+                              imgBox.top() + (imgBox.height() - scaled.height()) / 2.0,
+                              scaled.width(), scaled.height());
+        QPainterPath clipPath;
+        clipPath.addRoundedRect(drawRect, 5.0, 5.0);
+        p.save();
+        p.setClipPath(clipPath);
+        p.drawImage(drawRect, thumb);
+        p.restore();
+
+        QFont titleFont;
+        titleFont.setPixelSize(12);
+        titleFont.setWeight(QFont::DemiBold);
+        p.setFont(titleFont);
+        p.setPen(titleColor);
+        p.drawText(QRectF(116.0, 18.0, logicalSize.width() - 128.0, 22.0),
+                   Qt::AlignLeft | Qt::AlignVCenter, item->title());
+
+        QFont subFont;
+        subFont.setPixelSize(11);
+        p.setFont(subFont);
+        p.setPen(subColor);
+        p.drawText(QRectF(116.0, 42.0, logicalSize.width() - 128.0, 22.0),
+                   Qt::AlignLeft | Qt::AlignVCenter, item->subTitle());
+    } else {
+        QFont titleFont;
+        titleFont.setPixelSize(12);
+        titleFont.setWeight(QFont::DemiBold);
+        p.setFont(titleFont);
+        p.setPen(QColor(44, 167, 248));
+        p.drawText(QRectF(12.0, 10.0, logicalSize.width() - 24.0, 18.0),
+                   Qt::AlignLeft | Qt::AlignVCenter, item->title());
+
+        QFont bodyFont;
+        bodyFont.setPixelSize(12);
+        p.setFont(bodyFont);
+        p.setPen(titleColor);
+        QString snippet = (item->type() == File)
+            ? item->subTitle()
+            : item->text().simplified();
+        const QFontMetrics fm(bodyFont);
+        snippet = fm.elidedText(snippet, Qt::ElideRight, logicalSize.width() - 24);
+        p.drawText(QRectF(12.0, 32.0, logicalSize.width() - 24.0, 24.0),
+                   Qt::AlignLeft | Qt::AlignVCenter, snippet);
+    }
+
+    p.end();
+    return pix;
+}
+
+bool ClipboardController::startExternalDragById(quint64 id)
+{
+    if (m_draggingExternal || !m_window) {
+        return false;
+    }
+
+    ItemData *item = m_model ? m_model->itemById(id) : nullptr;
+    QMimeData *mime = createDragMimeData(id);
+    if (!item || !mime) {
+        delete mime;
+        return false;
+    }
+
+    m_draggingExternal = true;
+    Q_EMIT draggingExternalChanged();
+
+    auto *drag = new QDrag(m_window);
+    drag->setMimeData(mime);
+    const QPixmap preview = renderDragPreview(item);
+    if (!preview.isNull()) {
+        drag->setPixmap(preview);
+        drag->setHotSpot(QPoint(20, 20));
+    }
+
+    const Qt::DropAction result = drag->exec(Qt::CopyAction);
+
+    m_draggingExternal = false;
+    Q_EMIT draggingExternalChanged();
+
+    const bool accepted = (result != Qt::IgnoreAction);
+    Q_EMIT externalDropCompleted(id, accepted);
+
+    if (accepted && !m_alwaysShow && m_window && m_window->isVisible()) {
+        m_window->hide();
+    }
+    return accepted;
+}
+
+bool ClipboardController::startExternalDragAt(int proxyRow)
+{
+    if (!m_filterModel || proxyRow < 0 || proxyRow >= m_filterModel->rowCount()) {
+        return false;
+    }
+    const quint64 id = m_filterModel->data(m_filterModel->index(proxyRow, 0),
+                                           ClipboardModel::ItemIdRole).toULongLong();
+    return (id > 0) && startExternalDragById(id);
+}
+
 void ClipboardController::updateGeometry()
 {
     if (!m_window) {
@@ -242,13 +394,14 @@ void ClipboardController::onWindowVisibleChanged(bool visible)
 
 void ClipboardController::onWindowActiveChanged()
 {
-    if (!m_window || m_alwaysShow) {
+    if (!m_window || m_alwaysShow || m_draggingExternal) {
         return;
     }
     if (!m_window->isActive() && m_window->isVisible()) {
         // Delay slightly so transient clicks on menus/popups within the window don't dismiss it
         QTimer::singleShot(60, this, [this]() {
-            if (m_window && !m_window->isActive() && m_window->isVisible() && !m_alwaysShow) {
+            if (m_window && !m_window->isActive() && m_window->isVisible()
+                && !m_alwaysShow && !m_draggingExternal) {
                 m_window->hide();
             }
         });
@@ -279,7 +432,7 @@ void ClipboardController::onAppearancePropertiesChanged(const QDBusMessage &msg)
 void ClipboardController::onXEventButtonRelease(int button, int x, int y, const QString &key)
 {
     Q_UNUSED(button)
-    if (m_alwaysShow || !m_window || !m_window->isVisible()) {
+    if (m_alwaysShow || m_draggingExternal || !m_window || !m_window->isVisible()) {
         return;
     }
     if (!m_xEventMonitorKey.isEmpty() && key != m_xEventMonitorKey) {

@@ -7,7 +7,7 @@
 - 完整保留 `org.deepin.dde.Clipboard1`（`/org/deepin/dde/Clipboard1`）D-Bus 接口（`Toggle`、`Show`、`Hide`、`IsShown`、`clipboardVisible`、`clipboardVisibleChanged`）
 - 兼容 `dde-clipboard-daemon`（`org.deepin.dde.ClipboardLoader1`）并支持直接监听 `QClipboard` 回退
 - 支持纯文本、HTML 富文本、图片（缩略图预览与原图回写）及单/多文件记录
-- 支持去重、置顶/取消置顶、关键词搜索与类型筛选、长文本展开/收起、单条删除、清空及完整键盘导航
+- 支持去重、置顶/取消置顶分组排序、列表内拖拽调整顺序、拖出条目直接粘贴到外部窗口/输入框（系统级 `QDrag` + 完整 `QMimeData`）、双击选中替换当前剪贴板、关键词搜索与类型筛选、长文本展开/收起、单条删除、清空及完整键盘导航
 - 通过 GXTK7 `GxdeTheme` 与 `gxde-bernese` 原生支持浅色/深色主题同步、贴边抽屉定位与窗口背景模糊
 
 ## 依赖

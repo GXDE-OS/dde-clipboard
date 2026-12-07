@@ -85,6 +85,19 @@ bool ClipboardFilterModel::removeRow(int proxyRow)
     return (srcRow >= 0) && m_sourceModel->removeAt(srcRow);
 }
 
+bool ClipboardFilterModel::moveRow(int fromProxyRow, int toProxyRow)
+{
+    if (!m_sourceModel || fromProxyRow == toProxyRow) {
+        return false;
+    }
+    const int srcFrom = mapRowToSource(fromProxyRow);
+    const int srcTo = mapRowToSource(toProxyRow);
+    if (srcFrom < 0 || srcTo < 0) {
+        return false;
+    }
+    return m_sourceModel->moveItem(srcFrom, srcTo);
+}
+
 bool ClipboardFilterModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
 {
     if (!m_sourceModel) {

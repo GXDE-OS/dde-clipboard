@@ -34,11 +34,19 @@ Item {
 
     property bool selected: false
     property bool expanded: false
+    property bool isBeingDragged: false
+    property real drawerWidth: 328
+    property real drawerHeight: 700
 
     signal clicked()
     signal activated()
     signal pinToggled()
     signal removeRequested()
+    signal dragStarted(int itemIndex)
+    signal dragMoved(real windowY)
+    signal dragFinished()
+    signal dragCanceled()
+    signal externalDragRequested(var dragItemId)
 
     readonly property bool hovered: cardHover.hovered || pinBtn.hovered || copyBtn.hovered || closeBtn.hovered || expandArea.containsMouse
     readonly property bool showActions: hovered || selected
@@ -56,6 +64,12 @@ Item {
         : Qt.rgba(0, 0, 0, 0.52)
 
     implicitHeight: cardContainer.implicitHeight
+    height: implicitHeight
+    onHeightChanged: {
+        if (ListView.view) {
+            Qt.callLater(ListView.view.forceLayout)
+        }
+    }
 
     HoverHandler {
         id: cardHover
@@ -66,16 +80,21 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         implicitHeight: contentColumn.implicitHeight
+        height: implicitHeight
         radius: 8
         color: card.cardSurface
         border.width: 1
-        border.color: card.selected
-            ? GxdePalette.highlight
-            : (card.pinned ? Qt.alpha(GxdePalette.accent, GxdePalette.dark ? 0.55 : 0.45) : card.borderNormal)
+        border.color: card.isBeingDragged
+            ? GxdePalette.accent
+            : (card.selected
+                ? GxdePalette.highlight
+                : (card.pinned ? Qt.alpha(GxdePalette.accent, GxdePalette.dark ? 0.55 : 0.45) : card.borderNormal))
+        opacity: card.isBeingDragged ? 0.58 : 1.0
         clip: true
 
         Behavior on color { ColorAnimation { duration: 120 } }
         Behavior on border.color { ColorAnimation { duration: 120 } }
+        Behavior on opacity { NumberAnimation { duration: 120 } }
 
         // Inset accent pill on left edge for pinned entries (preserves crisp card corner radius)
         Rectangle {
@@ -93,9 +112,70 @@ Item {
         }
 
         MouseArea {
+            id: cardMouseArea
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton
-            onClicked: card.clicked()
+            preventStealing: dragging
+            cursorShape: dragging ? Qt.ClosedHandCursor : Qt.ArrowCursor
+
+            property point pressPos: Qt.point(0, 0)
+            property bool dragging: false
+            property bool externalDragTriggered: false
+
+            onPressed: mouse => {
+                pressPos = Qt.point(mouse.x, mouse.y)
+                dragging = false
+                externalDragTriggered = false
+            }
+
+            onPositionChanged: mouse => {
+                if (externalDragTriggered || !(mouse.buttons & Qt.LeftButton)) {
+                    return
+                }
+                const dx = mouse.x - pressPos.x
+                const dy = mouse.y - pressPos.y
+                if (!dragging && (Math.abs(dx) >= 8 || Math.abs(dy) >= 8)) {
+                    dragging = true
+                    card.dragStarted(card.index)
+                }
+                if (!dragging) {
+                    return
+                }
+
+                const winPt = cardMouseArea.mapToItem(null, mouse.x, mouse.y)
+                const outsideDrawer = winPt.x < 6 || winPt.x > card.drawerWidth - 6
+                                   || winPt.y < 6 || winPt.y > card.drawerHeight - 6
+                const strongHorizontalPull = Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.6
+
+                if ((outsideDrawer || strongHorizontalPull) && card.itemEnabled) {
+                    externalDragTriggered = true
+                    dragging = false
+                    card.dragCanceled()
+                    card.externalDragRequested(card.itemId)
+                    return
+                }
+
+                card.dragMoved(winPt.y)
+            }
+
+            onReleased: {
+                if (dragging) {
+                    dragging = false
+                    card.dragFinished()
+                } else if (!externalDragTriggered) {
+                    card.clicked()
+                }
+                externalDragTriggered = false
+            }
+
+            onCanceled: {
+                if (dragging) {
+                    dragging = false
+                    card.dragCanceled()
+                }
+                externalDragTriggered = false
+            }
+
             onDoubleClicked: {
                 if (card.itemEnabled) {
                     card.activated()
@@ -120,6 +200,14 @@ Item {
                     anchors.leftMargin: card.pinned ? 12 : 10
                     anchors.rightMargin: 6
                     spacing: 6
+
+                    IconImage {
+                        visible: card.showActions || card.isBeingDragged
+                        Layout.preferredWidth: 10
+                        Layout.preferredHeight: 14
+                        source: Qt.resolvedUrl("../icons/drag-handle.svg")
+                        color: card.secondaryText
+                    }
 
                     IconImage {
                         Layout.preferredWidth: 14
@@ -269,143 +357,137 @@ Item {
             }
 
             // Card body
-            Item {
+            Column {
+                id: bodyLoader
                 Layout.fillWidth: true
                 Layout.leftMargin: card.pinned ? 13 : 11
                 Layout.rightMargin: 11
                 Layout.topMargin: 10
                 Layout.bottomMargin: 6
-                implicitHeight: bodyLoader.implicitHeight
+                Layout.preferredHeight: implicitHeight
+                spacing: 6
                 opacity: card.itemEnabled ? 1.0 : 0.55
 
-                ColumnLayout {
-                    id: bodyLoader
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    spacing: 6
+                // TEXT CONTENT
+                Label {
+                    visible: card.itemType === 1
+                    width: bodyLoader.width > 0 ? bodyLoader.width : Math.max(40, card.width - (card.pinned ? 24 : 22))
+                    text: card.text
+                    font.pixelSize: 13
+                    lineHeight: 1.38
+                    color: GxdePalette.text
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    maximumLineCount: card.expanded ? 30 : 4
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
 
-                    // TEXT CONTENT
-                    Label {
-                        visible: card.itemType === 1
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        text: card.text
-                        font.pixelSize: 13
-                        lineHeight: 1.38
-                        color: GxdePalette.text
-                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                        maximumLineCount: card.expanded ? 30 : 4
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
+                // IMAGE CONTENT (or single local image file thumbnail)
+                Rectangle {
+                    visible: (card.itemType === 2 || (card.itemType === 3 && card.fileCount === 1 && card.hasImageThumbnail))
+                             && card.imageSource !== ""
+                    width: bodyLoader.width > 0 ? bodyLoader.width : Math.max(40, card.width - (card.pinned ? 24 : 22))
+                    height: 124
+                    radius: 6
+                    color: GxdePalette.dark ? Qt.rgba(0, 0, 0, 0.25) : Qt.rgba(0, 0, 0, 0.035)
+                    border.width: 1
+                    border.color: GxdePalette.frameBorder
+                    clip: true
+
+                    Image {
+                        id: thumbImg
+                        anchors.fill: parent
+                        anchors.margins: 4
+                        source: card.imageSource
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        smooth: true
+                        mipmap: true
+                        cache: false
                     }
+                }
 
-                    // IMAGE CONTENT (or single local image file thumbnail)
-                    Rectangle {
-                        visible: (card.itemType === 2 || (card.itemType === 3 && card.fileCount === 1 && card.hasImageThumbnail))
-                                 && card.imageSource !== ""
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 124
-                        radius: 6
-                        color: GxdePalette.dark ? Qt.rgba(0, 0, 0, 0.25) : Qt.rgba(0, 0, 0, 0.035)
-                        border.width: 1
-                        border.color: GxdePalette.frameBorder
-                        clip: true
+                // FILE CONTENT (non-image or multi-file)
+                RowLayout {
+                    visible: card.itemType === 3 && !(card.fileCount === 1 && card.hasImageThumbnail)
+                    width: bodyLoader.width > 0 ? bodyLoader.width : Math.max(40, card.width - (card.pinned ? 24 : 22))
+                    spacing: 12
 
-                        Image {
-                            id: thumbImg
-                            anchors.fill: parent
-                            anchors.margins: 4
-                            source: card.imageSource
-                            fillMode: Image.PreserveAspectFit
-                            asynchronous: true
-                            smooth: true
-                            mipmap: true
-                            cache: false
-                        }
-                    }
+                    // Stacked file icon well
+                    Item {
+                        Layout.preferredWidth: card.fileCount > 1 ? 66 : 48
+                        Layout.preferredHeight: 48
 
-                    // FILE CONTENT (non-image or multi-file)
-                    RowLayout {
-                        visible: card.itemType === 3 && !(card.fileCount === 1 && card.hasImageThumbnail)
-                        Layout.fillWidth: true
-                        spacing: 12
+                        Repeater {
+                            model: card.fileIconSources ? card.fileIconSources : []
+                            delegate: Rectangle {
+                                required property int index
+                                required property string modelData
+                                x: index * 9
+                                y: index * 2
+                                width: 44
+                                height: 44
+                                radius: 6
+                                z: 3 - index
+                                color: GxdePalette.dark ? "#35373e" : "#ffffff"
+                                border.width: 1
+                                border.color: GxdePalette.frameBorder
 
-                        // Stacked file icon well
-                        Item {
-                            Layout.preferredWidth: card.fileCount > 1 ? 66 : 48
-                            Layout.preferredHeight: 48
-
-                            Repeater {
-                                model: card.fileIconSources ? card.fileIconSources : []
-                                delegate: Rectangle {
-                                    required property int index
-                                    required property string modelData
-                                    x: index * 9
-                                    y: index * 2
-                                    width: 44
-                                    height: 44
-                                    radius: 6
-                                    z: 3 - index
-                                    color: GxdePalette.dark ? "#35373e" : "#ffffff"
-                                    border.width: 1
-                                    border.color: GxdePalette.frameBorder
-
-                                    Image {
-                                        anchors.fill: parent
-                                        anchors.margins: 4
-                                        source: modelData
-                                        fillMode: Image.PreserveAspectFit
-                                        asynchronous: true
-                                        smooth: true
-                                        mipmap: true
-                                    }
+                                Image {
+                                    anchors.fill: parent
+                                    anchors.margins: 4
+                                    source: modelData
+                                    fillMode: Image.PreserveAspectFit
+                                    asynchronous: true
+                                    smooth: true
+                                    mipmap: true
                                 }
                             }
                         }
+                    }
 
-                        ColumnLayout {
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 3
+
+                        Label {
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
-                            spacing: 3
+                            text: (card.fileNames && card.fileNames.length > 0) ? card.fileNames[0] : ""
+                            font.pixelSize: 13
+                            font.weight: Font.DemiBold
+                            color: GxdePalette.text
+                            elide: Text.ElideMiddle
+                        }
 
-                            Label {
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                text: (card.fileNames && card.fileNames.length > 0) ? card.fileNames[0] : ""
-                                font.pixelSize: 13
-                                font.weight: Font.DemiBold
-                                color: GxdePalette.text
-                                elide: Text.ElideMiddle
-                            }
+                        Label {
+                            visible: card.fileDirectory !== ""
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: card.fileDirectory
+                            font.pixelSize: 11
+                            color: card.secondaryText
+                            elide: Text.ElideMiddle
+                        }
 
-                            Label {
-                                visible: card.fileDirectory !== ""
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                text: card.fileDirectory
-                                font.pixelSize: 11
-                                color: card.secondaryText
-                                elide: Text.ElideMiddle
-                            }
+                        // Extra file names when expanded
+                        ColumnLayout {
+                            visible: card.expanded && card.fileCount > 1
+                            Layout.fillWidth: true
+                            Layout.topMargin: 2
+                            spacing: 2
 
-                            // Extra file names when expanded
-                            ColumnLayout {
-                                visible: card.expanded && card.fileCount > 1
-                                Layout.fillWidth: true
-                                Layout.topMargin: 2
-                                spacing: 2
-
-                                Repeater {
-                                    model: (card.expanded && card.fileNames) ? card.fileNames.slice(1, 8) : []
-                                    delegate: Label {
-                                        required property string modelData
-                                        Layout.fillWidth: true
-                                        Layout.minimumWidth: 0
-                                        text: "• " + modelData
-                                        font.pixelSize: 11
-                                        color: card.secondaryText
-                                        elide: Text.ElideMiddle
-                                    }
+                            Repeater {
+                                model: (card.expanded && card.fileNames) ? card.fileNames.slice(1, 8) : []
+                                delegate: Label {
+                                    required property string modelData
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    text: "• " + modelData
+                                    font.pixelSize: 11
+                                    color: card.secondaryText
+                                    elide: Text.ElideMiddle
                                 }
                             }
                         }

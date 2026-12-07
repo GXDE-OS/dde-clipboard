@@ -118,12 +118,28 @@ void ClipboardLoader::dataReborned(const QByteArray &buf)
     QMapIterator<QString, QByteArray> it(info.m_formatMap);
     while (it.hasNext()) {
         it.next();
+        if (it.key() == ApplicationXQtImageLiteral) {
+            continue;
+        }
         mimeData->setData(it.key(), it.value());
     }
 
     switch (info.m_type) {
     case DataType::Image:
         setImageData(info, mimeData);
+        break;
+    case DataType::File:
+        if (!info.m_urls.isEmpty()) {
+            mimeData->setUrls(info.m_urls);
+        }
+        break;
+    case DataType::Text:
+        if (!info.m_text.isEmpty()) {
+            mimeData->setText(info.m_text);
+        }
+        if (info.m_formatMap.contains(TextHtmlLiteral)) {
+            mimeData->setHtml(QString::fromUtf8(info.m_formatMap.value(TextHtmlLiteral)));
+        }
         break;
     default:
         break;

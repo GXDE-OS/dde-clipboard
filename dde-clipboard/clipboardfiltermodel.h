@@ -34,6 +34,7 @@ public:
     Q_INVOKABLE bool activateRow(int proxyRow);
     Q_INVOKABLE bool togglePinRow(int proxyRow);
     Q_INVOKABLE bool removeRow(int proxyRow);
+    Q_INVOKABLE bool moveRow(int fromProxyRow, int toProxyRow);
 
 Q_SIGNALS:
     void searchTextChanged();

@@ -7,7 +7,9 @@
 
 #include <QDBusMessage>
 #include <QDBusServiceWatcher>
+#include <QMimeData>
 #include <QObject>
+#include <QPixmap>
 #include <QQuickWindow>
 #include <QRect>
 #include <QScreen>
@@ -28,6 +30,7 @@ class ClipboardController : public QObject
     Q_PROPERTY(double panelOpacity READ panelOpacity NOTIFY panelOpacityChanged)
     Q_PROPERTY(int cornerRadius READ cornerRadius NOTIFY windowEffectsChanged)
     Q_PROPERTY(QString themeOverride READ themeOverride WRITE setThemeOverride NOTIFY themeOverrideChanged)
+    Q_PROPERTY(bool draggingExternal READ draggingExternal NOTIFY draggingExternalChanged)
 
 public:
     explicit ClipboardController(ClipboardImageProvider *imageProvider = nullptr,
@@ -53,11 +56,19 @@ public:
     QString themeOverride() const { return m_themeOverride; }
     void setThemeOverride(const QString &mode);
 
+    bool draggingExternal() const { return m_draggingExternal; }
+
+    QMimeData *createDragMimeData(quint64 id) const;
+    QPixmap renderDragPreview(const ItemData *item) const;
+
 public Q_SLOTS:
     void Toggle();
     void Show();
     void Hide();
     bool IsShown() const;
+
+    bool startExternalDragById(quint64 id);
+    bool startExternalDragAt(int proxyRow);
 
     void updateGeometry();
     void refreshWindowEffects();
@@ -68,6 +79,8 @@ Q_SIGNALS:
     void windowEffectsChanged();
     void panelOpacityChanged();
     void themeOverrideChanged();
+    void draggingExternalChanged();
+    void externalDropCompleted(quint64 id, bool accepted);
 
 private Q_SLOTS:
     void onWindowVisibleChanged(bool visible);
@@ -100,6 +113,7 @@ private:
 
     bool m_visible = false;
     bool m_alwaysShow = false;
+    bool m_draggingExternal = false;
     bool m_compositing = false;
     bool m_blurSupported = false;
     double m_panelOpacity = 0.88;

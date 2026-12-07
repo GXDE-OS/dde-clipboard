@@ -155,5 +155,9 @@
         <source>Reset filter</source>
         <translation>重置筛选</translation>
     </message>
+    <message>
+        <source>Double-click to copy · Drag to reorder or drop out</source>
+        <translation>双击替换剪贴板 · 拖拽排序或拖出粘贴</translation>
+    </message>
 </context>
 </TS>

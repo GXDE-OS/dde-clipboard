@@ -282,8 +282,79 @@ ApplicationWindow {
 
             // Main clipboard list area
             Item {
+                id: listContainer
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+
+                property int dragSourceIndex: -1
+                property int dragTargetIndex: -1
+                property real dropIndicatorY: -9999
+                property int autoScrollDir: 0
+
+                function updateReorderFromWindowY(winY) {
+                    if (dragSourceIndex < 0 || listView.count <= 1) {
+                        return
+                    }
+                    const pt = listView.mapFromItem(null, listView.width / 2, winY)
+                    const localY = pt.y
+                    if (localY < 32) {
+                        autoScrollDir = -1
+                    } else if (localY > listView.height - 32) {
+                        autoScrollDir = 1
+                    } else {
+                        autoScrollDir = 0
+                    }
+
+                    const contentPosY = Math.max(0, Math.min(listView.contentHeight, localY + listView.contentY))
+                    let hitIdx = listView.indexAt(listView.width / 2, contentPosY)
+                    if (hitIdx < 0) {
+                        hitIdx = (contentPosY <= listView.topMargin + 8) ? 0 : (listView.count - 1)
+                    }
+
+                    const item = listView.itemAtIndex(hitIdx)
+                    if (!item) {
+                        dragTargetIndex = hitIdx
+                        return
+                    }
+
+                    const midY = item.y + item.height / 2
+                    const insertAfter = contentPosY > midY
+                    let target = hitIdx
+                    if (insertAfter && dragSourceIndex > hitIdx) {
+                        target = Math.min(listView.count - 1, hitIdx + 1)
+                    } else if (!insertAfter && dragSourceIndex < hitIdx) {
+                        target = Math.max(0, hitIdx - 1)
+                    } else {
+                        target = hitIdx
+                    }
+                    dragTargetIndex = Math.max(0, Math.min(listView.count - 1, target))
+                    dropIndicatorY = insertAfter ? (item.y + item.height + 2) : (item.y - 6)
+                }
+
+                function finishReorder() {
+                    if (dragSourceIndex >= 0 && dragTargetIndex >= 0 && dragSourceIndex !== dragTargetIndex) {
+                        clipboardFilterModel.moveRow(dragSourceIndex, dragTargetIndex)
+                        listView.currentIndex = dragTargetIndex
+                    }
+                    cancelReorder()
+                }
+
+                function cancelReorder() {
+                    dragSourceIndex = -1
+                    dragTargetIndex = -1
+                    dropIndicatorY = -9999
+                    autoScrollDir = 0
+                }
+
+                Timer {
+                    interval: 16
+                    repeat: true
+                    running: listContainer.dragSourceIndex >= 0 && listContainer.autoScrollDir !== 0
+                    onTriggered: {
+                        const maxY = Math.max(0, listView.contentHeight - listView.height)
+                        listView.contentY = Math.max(0, Math.min(maxY, listView.contentY + listContainer.autoScrollDir * 8))
+                    }
+                }
 
                 ListView {
                     id: listView
@@ -295,23 +366,65 @@ ApplicationWindow {
                     spacing: 8
                     clip: true
                     focus: true
+                    interactive: listContainer.dragSourceIndex < 0
                     model: clipboardFilterModel
                     currentIndex: count > 0 ? 0 : -1
                     boundsBehavior: Flickable.StopAtBounds
                     highlightMoveDuration: 120
+                    onCountChanged: Qt.callLater(listView.forceLayout)
 
                     ScrollBar.vertical: ScrollBar {
                         policy: ScrollBar.AsNeeded
                     }
 
+                    // Live accent insertion indicator line during drag-to-reorder
+                    Item {
+                        parent: listView.contentItem
+                        visible: listContainer.dragSourceIndex >= 0
+                                 && listContainer.dragTargetIndex >= 0
+                                 && listContainer.dragTargetIndex !== listContainer.dragSourceIndex
+                                 && listContainer.dropIndicatorY > -100
+                        x: 0
+                        y: listContainer.dropIndicatorY
+                        width: listView.width
+                        height: 6
+                        z: 100
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.leftMargin: 3
+                            anchors.rightMargin: 3
+                            height: 3
+                            radius: 1.5
+                            color: GxdePalette.accent
+                        }
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            width: 8
+                            height: 8
+                            radius: 4
+                            color: GxdePalette.accent
+                        }
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.right: parent.right
+                            width: 8
+                            height: 8
+                            radius: 4
+                            color: GxdePalette.accent
+                        }
+                    }
+
                     add: Transition {
-                        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 160 }
+                        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 140 }
                     }
                     remove: Transition {
-                        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 140 }
-                    }
-                    displaced: Transition {
-                        NumberAnimation { properties: "y"; duration: 160; easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 120 }
                     }
 
                     Keys.onUpPressed: {
@@ -351,6 +464,9 @@ ApplicationWindow {
                     delegate: ClipboardCard {
                         width: listView.width
                         selected: listView.currentIndex === index
+                        isBeingDragged: listContainer.dragSourceIndex === index
+                        drawerWidth: drawerRoot.width
+                        drawerHeight: drawerRoot.height
                         onClicked: {
                             listView.currentIndex = index
                             listView.forceActiveFocus()
@@ -358,6 +474,15 @@ ApplicationWindow {
                         onActivated: clipboardFilterModel.activateRow(index)
                         onPinToggled: clipboardFilterModel.togglePinRow(index)
                         onRemoveRequested: clipboardFilterModel.removeRow(index)
+                        onDragStarted: itemIndex => {
+                            listContainer.dragSourceIndex = itemIndex
+                            listContainer.dragTargetIndex = itemIndex
+                            listView.currentIndex = itemIndex
+                        }
+                        onDragMoved: windowY => listContainer.updateReorderFromWindowY(windowY)
+                        onDragFinished: listContainer.finishReorder()
+                        onDragCanceled: listContainer.cancelReorder()
+                        onExternalDragRequested: dragItemId => clipboardController.startExternalDragById(dragItemId)
                     }
                 }
 
@@ -430,6 +555,32 @@ ApplicationWindow {
                             clipboardFilterModel.typeFilter = 0
                         }
                     }
+                }
+            }
+
+            // Subtle interaction hint footer
+            Rectangle {
+                visible: clipboardModel.count > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: 28
+                color: GxdePalette.dark ? Qt.rgba(1, 1, 1, 0.03) : Qt.rgba(0, 0, 0, 0.025)
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: 1
+                    color: GxdePalette.dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.05)
+                }
+
+                Label {
+                    anchors.centerIn: parent
+                    width: parent.width - 20
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: qsTranslate("MainWindow", "Double-click to copy · Drag to reorder or drop out")
+                    font.pixelSize: 11
+                    color: GxdePalette.dark ? Qt.rgba(1, 1, 1, 0.48) : Qt.rgba(0, 0, 0, 0.45)
                 }
             }
         }

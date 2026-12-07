@@ -9,10 +9,12 @@
 #include "clipboardmodel.h"
 #include "constants.h"
 
+#include <QClipboard>
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QFile>
+#include <QGuiApplication>
 #include <QImage>
 #include <QMimeData>
 #include <QQmlApplicationEngine>
@@ -35,6 +37,9 @@ private Q_SLOTS:
     void testDeduplicationAndPinning();
     void testDeleteAndClearModes();
     void testFilterAndSearch();
+    void testDragReorderAndPinBoundary();
+    void testExternalDragMimeDataAndPreview();
+    void testDoubleClickReplacesSystemClipboard();
     void testLoaderBufferRoundtrip();
     void testControllerAndDbusInterface();
     void testGxtk7QmlLoading();
@@ -225,6 +230,156 @@ void TestClipboard::testFilterAndSearch()
 
     QVERIFY(filter.removeRow(0));
     QCOMPARE(model.count(), 2);
+}
+
+void TestClipboard::testDragReorderAndPinBoundary()
+{
+    ClipboardModel model(nullptr, false);
+    ClipboardFilterModel filter;
+    filter.setClipboardModel(&model);
+
+    const quint64 id1 = model.addTextItem(QStringLiteral("First"));
+    const quint64 id2 = model.addTextItem(QStringLiteral("Second"));
+    const quint64 id3 = model.addTextItem(QStringLiteral("Third"));
+    // Order: [id3, id2, id1]
+    QCOMPARE(model.itemAt(0)->id(), id3);
+    QCOMPARE(model.itemAt(1)->id(), id2);
+    QCOMPARE(model.itemAt(2)->id(), id1);
+
+    // In-list drag reorder inside unpinned section: move row 2 -> row 0
+    QVERIFY(filter.moveRow(2, 0));
+    QCOMPARE(model.itemAt(0)->id(), id1);
+    QCOMPARE(model.itemAt(1)->id(), id3);
+    QCOMPARE(model.itemAt(2)->id(), id2);
+    QCOMPARE(model.pinnedCount(), 0);
+
+    // Pin id1 (row 0) -> [id1(P), id3(U), id2(U)], pinnedCount = 1
+    QVERIFY(model.setPinnedById(id1, true));
+    QCOMPARE(model.pinnedCount(), 1);
+
+    // Drag unpinned id2 (row 2) into unpinned row 1 -> stays unpinned
+    QVERIFY(model.moveItem(2, 1));
+    QCOMPARE(model.itemAt(0)->id(), id1);
+    QCOMPARE(model.itemAt(1)->id(), id2);
+    QCOMPARE(model.itemAt(2)->id(), id3);
+    QCOMPARE(model.pinnedCount(), 1);
+    QCOMPARE(model.itemAt(1)->isPinned(), false);
+
+    // Drag unpinned id3 (row 2) into pinned slot row 0 -> auto-pins id3
+    QVERIFY(model.moveItem(2, 0));
+    QCOMPARE(model.itemAt(0)->id(), id3);
+    QCOMPARE(model.itemAt(1)->id(), id1);
+    QCOMPARE(model.itemAt(2)->id(), id2);
+    QCOMPARE(model.pinnedCount(), 2);
+    QCOMPARE(model.itemAt(0)->isPinned(), true);
+    QCOMPARE(model.itemAt(1)->isPinned(), true);
+
+    // Reorder within pinned section: move row 1 (id1) -> row 0
+    QVERIFY(model.moveItem(1, 0));
+    QCOMPARE(model.itemAt(0)->id(), id1);
+    QCOMPARE(model.itemAt(1)->id(), id3);
+    QCOMPARE(model.pinnedCount(), 2);
+
+    // Drag pinned id1 (row 0) below pinned section to row 2 -> auto-unpins id1
+    QVERIFY(model.moveItem(0, 2));
+    QCOMPARE(model.itemAt(0)->id(), id3);
+    QCOMPARE(model.itemAt(1)->id(), id2);
+    QCOMPARE(model.itemAt(2)->id(), id1);
+    QCOMPARE(model.pinnedCount(), 1);
+    QCOMPARE(model.itemAt(0)->isPinned(), true);
+    QCOMPARE(model.itemAt(2)->isPinned(), false);
+}
+
+void TestClipboard::testExternalDragMimeDataAndPreview()
+{
+    QTemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+    const QString filePath = tmpDir.filePath(QStringLiteral("drag_sample.txt"));
+    {
+        QFile f(filePath);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("drag payload");
+    }
+
+    ClipboardController controller(nullptr, false);
+    const quint64 textId = controller.model()->addTextItem(
+        QStringLiteral("Drag me out"), QStringLiteral("<b>Drag me out</b>"));
+
+    QImage img(200, 120, QImage::Format_ARGB32);
+    img.fill(QColor(44, 167, 248));
+    const quint64 imgId = controller.model()->addImageItem(img);
+
+    const quint64 fileId = controller.model()->addFileItem({QUrl::fromLocalFile(filePath)});
+
+    // Verify full MIME payload for text + HTML
+    std::unique_ptr<QMimeData> textMime(controller.createDragMimeData(textId));
+    QVERIFY(textMime != nullptr);
+    QVERIFY(textMime->hasText());
+    QCOMPARE(textMime->text(), QStringLiteral("Drag me out"));
+    QVERIFY(textMime->hasHtml());
+    QCOMPARE(textMime->html(), QStringLiteral("<b>Drag me out</b>"));
+
+    // Verify full MIME payload for image
+    std::unique_ptr<QMimeData> imgMime(controller.createDragMimeData(imgId));
+    QVERIFY(imgMime != nullptr);
+    QVERIFY(imgMime->hasImage());
+    const QImage draggedImg = qvariant_cast<QImage>(imgMime->imageData());
+    QCOMPARE(draggedImg.size(), QSize(200, 120));
+
+    // Verify full MIME payload for file URL
+    std::unique_ptr<QMimeData> fileMime(controller.createDragMimeData(fileId));
+    QVERIFY(fileMime != nullptr);
+    QVERIFY(fileMime->hasUrls());
+    QCOMPARE(fileMime->urls().size(), 1);
+    QCOMPARE(fileMime->urls().first().toLocalFile(), filePath);
+
+    // Verify drag preview pixmaps render cleanly for all types
+    QVERIFY(!controller.renderDragPreview(controller.model()->itemById(textId)).isNull());
+    QVERIFY(!controller.renderDragPreview(controller.model()->itemById(imgId)).isNull());
+    QVERIFY(!controller.renderDragPreview(controller.model()->itemById(fileId)).isNull());
+
+    // Deleted file must be rejected for drag-out
+    QVERIFY(QFile::remove(filePath));
+    std::unique_ptr<QMimeData> deletedMime(controller.createDragMimeData(fileId));
+    QVERIFY(deletedMime == nullptr);
+    QCOMPARE(controller.model()->itemById(fileId)->dataEnabled(), false);
+}
+
+void TestClipboard::testDoubleClickReplacesSystemClipboard()
+{
+    ClipboardModel model(nullptr, false);
+    QSignalSpy rebornSpy(&model, &ClipboardModel::dataReborn);
+
+    const quint64 idOld = model.addTextItem(QStringLiteral("Older clipboard text"));
+    const quint64 idRich = model.addTextItem(QStringLiteral("Rich text entry"), QStringLiteral("<i>Rich</i>"));
+    QCOMPARE(model.count(), 2);
+    QCOMPARE(model.itemAt(0)->id(), idRich);
+    QCOMPARE(model.itemAt(1)->id(), idOld);
+
+    // Simulate double-clicking the older item at row 1 -> writes to system clipboard & moves to top
+    QVERIFY(model.activateAt(1));
+    QCOMPARE(rebornSpy.count(), 1);
+    QCOMPARE(model.count(), 2);
+    QCOMPARE(model.itemAt(0)->id(), idOld);
+    if (QGuiApplication::clipboard()) {
+        QCOMPARE(QGuiApplication::clipboard()->text(), QStringLiteral("Older clipboard text"));
+    }
+
+    // Even activating row 0 again replaces system clipboard cleanly (e.g. after external overwrite)
+    if (QGuiApplication::clipboard()) {
+        QGuiApplication::clipboard()->setText(QStringLiteral("External overwrite"));
+        QVERIFY(model.activateAt(0));
+        QCOMPARE(QGuiApplication::clipboard()->text(), QStringLiteral("Older clipboard text"));
+    }
+
+    // Activating rich HTML item restores both plain text and HTML to system clipboard
+    const int richRow = model.indexOfId(idRich);
+    QVERIFY(richRow >= 0);
+    QVERIFY(model.activateAt(richRow));
+    if (QGuiApplication::clipboard() && QGuiApplication::clipboard()->mimeData()) {
+        QCOMPARE(QGuiApplication::clipboard()->mimeData()->text(), QStringLiteral("Rich text entry"));
+        QCOMPARE(QGuiApplication::clipboard()->mimeData()->html(), QStringLiteral("<i>Rich</i>"));
+    }
 }
 
 void TestClipboard::testLoaderBufferRoundtrip()

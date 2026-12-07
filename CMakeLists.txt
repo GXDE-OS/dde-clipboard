@@ -149,7 +149,7 @@ set_source_files_properties(
     PROPERTIES QT_RESOURCE_ALIAS "qml/ClipboardCard.qml"
 )
 foreach(icon_name
-    pin.svg pin-filled.svg copy.svg close.svg search.svg
+    pin.svg pin-filled.svg copy.svg close.svg search.svg drag-handle.svg
     type-text.svg type-image.svg type-file.svg clipboard-empty.svg)
     set_source_files_properties(
         "dde-clipboard/icons/${icon_name}"
@@ -170,6 +170,7 @@ qt_add_qml_module(dde-clipboard
         dde-clipboard/icons/copy.svg
         dde-clipboard/icons/close.svg
         dde-clipboard/icons/search.svg
+        dde-clipboard/icons/drag-handle.svg
         dde-clipboard/icons/type-text.svg
         dde-clipboard/icons/type-image.svg
         dde-clipboard/icons/type-file.svg

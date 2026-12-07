@@ -155,5 +155,9 @@
         <source>Reset filter</source>
         <translation>Reset filter</translation>
     </message>
+    <message>
+        <source>Double-click to copy · Drag to reorder or drop out</source>
+        <translation>Double-click to copy · Drag to reorder or drop out</translation>
+    </message>
 </context>
 </TS>

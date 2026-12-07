@@ -68,6 +68,7 @@ public:
 
     const QList<ItemData *> &items() const { return m_items; }
     ItemData *itemAt(int row) const;
+    ItemData *itemById(quint64 id) const;
     int indexOfId(quint64 id) const;
 
     bool ingestBuffer(const QByteArray &buf);
@@ -83,6 +84,8 @@ public Q_SLOTS:
     void clearAction();
     bool removeAt(int row);
     bool removeById(quint64 id);
+    bool moveItem(int fromRow, int toRow);
+    bool moveItemById(quint64 id, int toRow);
     bool togglePin(int row);
     bool setPinned(int row, bool pinned);
     bool setPinnedById(quint64 id, bool pinned);
