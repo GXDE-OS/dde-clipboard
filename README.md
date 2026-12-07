@@ -15,9 +15,9 @@
 ### Build dependencies
 
 - CMake >= 3.20
-- Qt 6 (`Core`, `Gui`, `Qml`, `Quick`, `QuickControls2`, `DBus`, `Concurrent`, `Test`) and `lrelease` (`qt6-l10n-tools`)
+- Qt 6 (`Core`, `Gui`, `Qml`, `Quick`, `QuickControls2`, `DBus`, `Test`) and `lrelease` (`qt6-l10n-tools`)
 - `libgxde-bernese-qt6-dev` (`GxdeBerneseQt6` >= 0.1.1)
-- `extra-cmake-modules`, `kwayland-dev`, `libwayland-dev`
+- `libwayland-dev`
 
 ### Runtime dependencies
 

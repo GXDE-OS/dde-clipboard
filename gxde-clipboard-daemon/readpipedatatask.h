@@ -1,45 +1,61 @@
-// SPDX-FileCopyrightText: 2011 - 2022 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2011 - 2026 UnionTech Software Technology Co., Ltd. & GXDE OS Contributors
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#ifndef READ_PIPE_DATA_TASK_H
-#define READ_PIPE_DATA_TASK_H
+#ifndef READPIPEDATATASK_H
+#define READPIPEDATATASK_H
 
+#include <QByteArray>
 #include <QObject>
+#include <QPointer>
+#include <QSocketNotifier>
+#include <QString>
+#include <QTimer>
 
-namespace KWayland
-{
-    namespace Client
-    {
-        class ConnectionThread;
-        class DataControlOfferV1;
-    } //Client
-} //KWayland
+struct wl_display;
 
-using namespace KWayland::Client;
+namespace KWayland {
+namespace Client {
+class DataControlOfferV1;
+}
+}
 
 class ReadPipeDataTask : public QObject
 {
     Q_OBJECT
 public:
-    explicit ReadPipeDataTask(ConnectionThread *connectionThread, DataControlOfferV1 *offerV1,
-                              const QString &mimeType, QObject *parent = nullptr);
+    explicit ReadPipeDataTask(wl_display *display,
+                              KWayland::Client::DataControlOfferV1 *offerV1,
+                              qint64 offerToken,
+                              const QString &mimeType,
+                              QObject *parent = nullptr);
+    ~ReadPipeDataTask() override;
 
-    void run();
+    void start();
 
-signals:
-    void dataReady(qint64, const QString &, const QByteArray &);
-    void forceClosePipeLine();
+Q_SIGNALS:
+    void dataReady(qint64 offerToken, const QString &mimeType, const QByteArray &data);
+
+public Q_SLOTS:
+    void cancel();
+
+private Q_SLOTS:
+    void onReadable();
+    void onTimeout();
 
 private:
-    bool readData(int fd, QByteArray &data);
+    void finish(bool emitResult);
+    void closeFd();
 
-private:
+    wl_display *m_display = nullptr;
+    QPointer<KWayland::Client::DataControlOfferV1> m_offer;
+    qint64 m_offerToken = 0;
     QString m_mimeType;
-    bool m_pipeIsForcedClosed;
-
-    DataControlOfferV1 *m_pOffer;
-    ConnectionThread *m_pConnectionThread;
+    int m_readFd = -1;
+    bool m_finished = false;
+    QByteArray m_buffer;
+    QSocketNotifier *m_notifier = nullptr;
+    QTimer *m_timeoutTimer = nullptr;
 };
 
-#endif //READ_PIPE_DATA_TASK_H
+#endif // READPIPEDATATASK_H

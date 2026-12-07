@@ -89,13 +89,24 @@ ClipboardLoader::ClipboardLoader(QObject *parent)
     , m_board(nullptr)
     , m_waylandCopyClient(nullptr)
 {
-    if (qEnvironmentVariable("XDG_SESSION_TYPE").contains("wayland")) {
+    const bool isWaylandSession =
+        qEnvironmentVariable("XDG_SESSION_TYPE").contains(QStringLiteral("wayland"), Qt::CaseInsensitive)
+        || !qEnvironmentVariable("WAYLAND_DISPLAY").isEmpty();
+    if (isWaylandSession) {
         m_waylandCopyClient = new WaylandCopyClient(this);
-        m_waylandCopyClient->init();
-
-        connect(m_waylandCopyClient, &WaylandCopyClient::dataChanged, this, [this] {
-            this->doWork(WAYLAND_PROTOCOL);
-        });
+        if (m_waylandCopyClient->init()) {
+            connect(m_waylandCopyClient, &WaylandCopyClient::dataChanged, this, [this] {
+                this->doWork(WAYLAND_PROTOCOL);
+            });
+        } else {
+            qWarning() << "ClipboardLoader: WaylandCopyClient init failed, falling back to QClipboard";
+            m_waylandCopyClient->deleteLater();
+            m_waylandCopyClient = nullptr;
+            m_board = QGuiApplication::clipboard();
+            connect(m_board, &QClipboard::dataChanged, this, [this] {
+                this->doWork(X11_PROTOCOL);
+            });
+        }
     } else {
         m_board = QGuiApplication::clipboard();
         connect(m_board, &QClipboard::dataChanged, this, [this] {

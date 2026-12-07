@@ -7,10 +7,15 @@
 #include <QDBusError>
 #include <QDBusConnection>
 
+#include <csignal>
+
 #include "clipboarddaemon.h"
 
 int main(int argc, char *argv[])
 {
+    // Ignore SIGPIPE when Wayland/X11 clipboard consumers close paste pipes early
+    std::signal(SIGPIPE, SIG_IGN);
+
     QGuiApplication a(argc, argv);
     a.setOrganizationName("gxde");
     a.setApplicationName("gxde-clipboard-daemon");

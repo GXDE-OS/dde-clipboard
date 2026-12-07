@@ -37,14 +37,10 @@ find_package(Qt6 REQUIRED COMPONENTS
     Quick
     QuickControls2
     DBus
-    Concurrent
 )
 find_package(Qt6 OPTIONAL_COMPONENTS LinguistTools)
 find_package(GxdeBerneseQt6 0.1.1 REQUIRED)
 
-find_package(ECM REQUIRED NO_MODULE)
-set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
-find_package(KWayland REQUIRED)
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 
 if (NOT DEFINED SYSTEMD_USER_UNIT_DIR)
@@ -228,29 +224,55 @@ install(TARGETS gxde-clipboard DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install_symlink("gxde-clipboard" "dde-clipboard" "${CMAKE_INSTALL_BINDIR}")
 
 #----------------------------gxde-clipboard-daemon--------------------------
-file(GLOB_RECURSE DAEMON_SRCS
-    "gxde-clipboard-daemon/*.h"
-    "gxde-clipboard-daemon/*.cpp"
-    "gxde-clipboard-daemon/*.c"
+add_library(gxde-clipboard-wayland STATIC
+    gxde-clipboard-daemon/datacontroldevice.h
+    gxde-clipboard-daemon/datacontroldevice.cpp
+    gxde-clipboard-daemon/datacontroldevicemanager.h
+    gxde-clipboard-daemon/datacontroldevicemanager.cpp
+    gxde-clipboard-daemon/datacontroloffer.h
+    gxde-clipboard-daemon/datacontroloffer.cpp
+    gxde-clipboard-daemon/datacontrolsource.h
+    gxde-clipboard-daemon/datacontrolsource.cpp
+    gxde-clipboard-daemon/readpipedatatask.h
+    gxde-clipboard-daemon/readpipedatatask.cpp
+    gxde-clipboard-daemon/waylandcopyclient.h
+    gxde-clipboard-daemon/waylandcopyclient.cpp
+    gxde-clipboard-daemon/wayland-protocols/data-control-client-protocol.h
+    gxde-clipboard-daemon/wayland-protocols/data-control-protocol.c
 )
 
-add_executable(gxde-clipboard-daemon ${DAEMON_SRCS})
+target_include_directories(gxde-clipboard-wayland PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard-daemon"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard-daemon/wayland-protocols"
+)
+
+target_link_libraries(gxde-clipboard-wayland PUBLIC
+    Qt6::Core
+    Qt6::Gui
+    PkgConfig::WAYLAND_CLIENT
+)
+
+add_executable(gxde-clipboard-daemon
+    gxde-clipboard-daemon/main.cpp
+    gxde-clipboard-daemon/clipboarddaemon.h
+    gxde-clipboard-daemon/clipboarddaemon.cpp
+    gxde-clipboard-daemon/clipboardloader.h
+    gxde-clipboard-daemon/clipboardloader.cpp
+    gxde-clipboard-daemon/constants.h
+)
 
 target_include_directories(gxde-clipboard-daemon PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard"
     "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard/dbus"
     "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard-daemon"
-    "${CMAKE_CURRENT_SOURCE_DIR}/gxde-clipboard-daemon/wayland-protocols"
 )
 
 target_link_libraries(gxde-clipboard-daemon PRIVATE
+    gxde-clipboard-wayland
     Qt6::Core
     Qt6::Gui
     Qt6::DBus
-    Qt6::Concurrent
-    Plasma::KWaylandClient
-    PkgConfig::WAYLAND_CLIENT
 )
 
 install(TARGETS gxde-clipboard-daemon DESTINATION "${CMAKE_INSTALL_BINDIR}")

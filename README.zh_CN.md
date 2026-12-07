@@ -15,9 +15,9 @@
 ### 编译依赖
 
 - CMake >= 3.20
-- Qt 6（`Core`、`Gui`、`Qml`、`Quick`、`QuickControls2`、`DBus`、`Concurrent`、`Test`）与 `lrelease`（`qt6-l10n-tools`）
+- Qt 6（`Core`、`Gui`、`Qml`、`Quick`、`QuickControls2`、`DBus`、`Test`）与 `lrelease`（`qt6-l10n-tools`）
 - `libgxde-bernese-qt6-dev`（`GxdeBerneseQt6` >= 0.1.1）
-- `extra-cmake-modules`、`kwayland-dev`、`libwayland-dev`
+- `libwayland-dev`
 
 ### 运行依赖
 

@@ -1,32 +1,31 @@
-// SPDX-FileCopyrightText: 2011 - 2022 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2011 - 2026 UnionTech Software Technology Co., Ltd. & GXDE OS Contributors
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef COPYCLIENT_H
 #define COPYCLIENT_H
 
-#include <QMutex>
 #include <QMimeData>
+#include <QObject>
 #include <QPointer>
-#include <QMimeType>
+#include <QSocketNotifier>
+#include <QStringList>
 
+struct wl_display;
 struct wl_registry;
+struct wl_seat;
 struct zwlr_data_control_manager_v1;
 
 namespace KWayland
 {
 namespace Client
 {
-class ConnectionThread;
-class EventQueue;
 class DataControlDeviceV1;
 class DataControlDeviceManager;
 class DataControlSourceV1;
 class DataControlOfferV1;
-} //Client
-} //KWayland
-
-struct wl_seat;
+} // namespace Client
+} // namespace KWayland
 
 class ReadPipeDataTask;
 
@@ -37,9 +36,9 @@ class DMimeData : public QMimeData
     Q_OBJECT
 public:
     DMimeData();
-    ~DMimeData();
-    virtual QVariant retrieveData(const QString &mimeType,
-                                      QMetaType preferredType) const;
+    ~DMimeData() override;
+    QVariant retrieveData(const QString &mimeType,
+                          QMetaType preferredType) const override;
 };
 
 class WaylandCopyClient : public QObject
@@ -48,46 +47,47 @@ class WaylandCopyClient : public QObject
 
 public:
     explicit WaylandCopyClient(QObject *parent = nullptr);
-    virtual ~WaylandCopyClient();
+    ~WaylandCopyClient() override;
 
-    void init();
-    const QMimeData *mimeData();
+    bool init(const QString &socketName = QString());
+    bool isConnected() const { return m_display != nullptr && m_dataControlDevice != nullptr; }
+    const QMimeData *mimeData() const;
     void setMimeData(QMimeData *mimeData);
 
-private:
-    QStringList filterMimeType(const QStringList &mimeTypeList);
-    void sendOffer();
-    void connectDevice(DataControlDeviceV1 *device);
+    static QStringList selectMimeTypesToRead(const QStringList &offered);
+    static QStringList buildOfferedMimeTypes(const QMimeData *mimeData);
 
 Q_SIGNALS:
-    // when new source in , send dataChanged
     void dataChanged();
-    // when data is copied, send dataCopied,
-    void dataCopied();
-    // when a new dataOffer request in ,then send it
     void dataOfferedNew();
+    void selectionPublished();
 
-protected slots:
-    void onSendDataRequest(const QString &mimeType, qint32 fd) const;
+private Q_SLOTS:
+    void dispatchWaylandEvents();
+    void flushWaylandEvents();
+    void onSendDataRequest(const QString &mimeType, qint32 fd);
+    void onSourceCancelled();
     void onDataOffered(DataControlOfferV1 *offer);
-    void onDataCopied();
+    void taskDataReady(qint64 offerToken, const QString &mimeType, const QByteArray &data);
 
 private:
-    void execTask(const QStringList &mimeTypes, DataControlOfferV1 *offer);
-    void taskDataReady(qint64, const QString &mimeType, const QByteArray &data);
+    void sendOffer();
+    void connectDevice(DataControlDeviceV1 *device);
+    void cleanupDisplay();
+    void startReadTasks(const QStringList &mimeTypes, DataControlOfferV1 *offer);
 
-private:
-    QThread *m_connectionThread;
-    ConnectionThread *m_connectionThreadObject;
-    EventQueue *m_eventQueue;
-    DataControlDeviceManager *m_dataControlDeviceManager;
-    DataControlDeviceV1 *m_dataControlDevice;
-    DataControlSourceV1 *m_copyControlSource;
+    wl_display *m_display = nullptr;
+    wl_registry *m_registry = nullptr;
+    wl_seat *m_seat = nullptr;
+    QSocketNotifier *m_socketNotifier = nullptr;
+    DataControlDeviceManager *m_dataControlDeviceManager = nullptr;
+    DataControlDeviceV1 *m_dataControlDevice = nullptr;
+    DataControlSourceV1 *m_copyControlSource = nullptr;
     QPointer<QMimeData> m_mimeData;
-    wl_seat *m_seat;
-
-    DataControlOfferV1 *m_currentOffer;
-    qint64 m_curOffer;
+    QPointer<QMimeData> m_pendingMimeData;
+    QPointer<DataControlOfferV1> m_currentOffer;
+    qint64 m_nextOfferToken = 1;
+    qint64 m_curOfferToken = 0;
     QStringList m_curMimeTypes;
 };
 

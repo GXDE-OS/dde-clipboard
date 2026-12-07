@@ -49,3 +49,16 @@ qt_add_qml_module(tst_clipboard
 )
 
 add_test(NAME tst_clipboard COMMAND tst_clipboard)
+
+pkg_check_modules(WAYLAND_SERVER IMPORTED_TARGET wayland-server)
+if (WAYLAND_SERVER_FOUND)
+    add_executable(tst_wayland_clipboard
+        tst_wayland_clipboard.cpp
+    )
+    target_link_libraries(tst_wayland_clipboard PRIVATE
+        gxde-clipboard-wayland
+        Qt6::Test
+        PkgConfig::WAYLAND_SERVER
+    )
+    add_test(NAME tst_wayland_clipboard COMMAND tst_wayland_clipboard)
+endif()
