@@ -8,7 +8,13 @@
 - Seamless integration with `gxde-clipboard-daemon` (`org.deepin.dde.ClipboardLoader1`) plus direct `QClipboard` fallback
 - Clipboard history for plain text, HTML/rich text, images (with thumbnails and original restoration), and single/multiple files
 - Deduplication, pin/unpin ordering, in-list drag-to-reorder, drag-out paste to external apps/inputs (`QDrag` with full `QMimeData`), double-click to replace current clipboard, search and type filtering, long-text expand/collapse, single-item delete, clear unpinned/all, and full keyboard navigation
-- Native GXDE side-drawer placement, blur behind window, and automatic light/dark theme synchronization via `GxdeTheme` and `gxde-bernese`
+- Native GXDE side-drawer placement and background blur via `gxde-bernese`
+
+## Drawer theme
+
+The drawer uses a dark theme by default, like Control Center. Use `gxde-clipboard --theme light` for light mode or `--theme auto` to follow system theme changes.
+
+An explicit `--theme` takes precedence over `GXDE_CLIPBOARD_THEME`, then the legacy `DDE_CLIPBOARD_THEME`. All three accept `dark`, `light`, or `auto`.
 
 ## Dependencies
 

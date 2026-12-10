@@ -507,7 +507,6 @@ void TestClipboard::testGxtk7QmlLoading()
     auto *provider = new ClipboardImageProvider();
     ClipboardController controller(provider, false);
     controller.model()->addTextItem(QStringLiteral("Sample GXTK7 Clipboard Entry"));
-    controller.setThemeOverride(QStringLiteral("dark"));
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("clipboard"), provider);
@@ -523,6 +522,21 @@ void TestClipboard::testGxtk7QmlLoading()
     QVERIFY(win != nullptr);
     controller.attachWindow(win);
     QCOMPARE(controller.window(), win);
+
+    const auto drawerIsDark = [win] {
+        return win->property("drawerFill").value<QColor>().lightnessF() < 0.5;
+    };
+    auto *theme = engine.singletonInstance<QObject *>("QtQuick.Controls.Gxde", "GxdeTheme");
+    QVERIFY(theme);
+    QVERIFY(drawerIsDark());
+    QVERIFY(!theme->property("followSystem").toBool());
+
+    controller.setThemeOverride(QStringLiteral("light"));
+    QVERIFY(!drawerIsDark());
+
+    controller.setThemeOverride(QStringLiteral("auto"));
+    QVERIFY(theme->property("followSystem").toBool());
+    QCOMPARE(drawerIsDark(), theme->property("systemDark").toBool());
 }
 
 QTEST_MAIN(TestClipboard)

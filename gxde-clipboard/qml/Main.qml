@@ -19,9 +19,8 @@ ApplicationWindow {
     flags: Qt.FramelessWindowHint | Qt.Tool | Qt.WindowStaysOnTopHint
     color: "transparent"
 
-    // Sync GXTK7 GxdeTheme with system preference or CLI override
     function applyThemeOverride() {
-        const mode = clipboardController ? clipboardController.themeOverride : "auto"
+        const mode = clipboardController.themeOverride
         if (mode === "dark") {
             GxdeTheme.isDark = true
         } else if (mode === "light") {

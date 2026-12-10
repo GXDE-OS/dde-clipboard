@@ -91,9 +91,9 @@ int main(int argc, char *argv[])
     QCommandLineOption alwaysShowOption(QStringLiteral("always-show"),
                                         QStringLiteral("Show the clipboard drawer and keep it visible"));
     QCommandLineOption themeOption(QStringLiteral("theme"),
-                                   QStringLiteral("Color theme override: auto, light, or dark"),
-                                   QStringLiteral("mode"),
-                                   QStringLiteral("auto"));
+                                   QStringLiteral("Drawer theme: dark (default), light, or auto (follow the system). "
+                                                  "Overrides GXDE_CLIPBOARD_THEME and DDE_CLIPBOARD_THEME."),
+                                   QStringLiteral("mode"));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("GXDE Clipboard Manager (GXTK7)"));
@@ -121,15 +121,13 @@ int main(int argc, char *argv[])
     const bool alwaysShow = parser.isSet(alwaysShowOption);
     controller.setAlwaysShow(alwaysShow);
 
-    QString themeMode = parser.value(themeOption);
-    if (themeMode == QLatin1String("auto")) {
-        if (qEnvironmentVariableIsSet("GXDE_CLIPBOARD_THEME")) {
-            themeMode = qEnvironmentVariable("GXDE_CLIPBOARD_THEME");
-        } else if (qEnvironmentVariableIsSet("DDE_CLIPBOARD_THEME")) {
-            themeMode = qEnvironmentVariable("DDE_CLIPBOARD_THEME");
-        }
+    if (parser.isSet(themeOption)) {
+        controller.setThemeOverride(parser.value(themeOption));
+    } else if (qEnvironmentVariableIsSet("GXDE_CLIPBOARD_THEME")) {
+        controller.setThemeOverride(qEnvironmentVariable("GXDE_CLIPBOARD_THEME"));
+    } else if (qEnvironmentVariableIsSet("DDE_CLIPBOARD_THEME")) {
+        controller.setThemeOverride(qEnvironmentVariable("DDE_CLIPBOARD_THEME"));
     }
-    controller.setThemeOverride(themeMode);
 
     // Trigger DBus activation of ClipboardLoader1 if installed on the system
     QDBusInterface loaderProbe(QStringLiteral("org.deepin.dde.ClipboardLoader1"),

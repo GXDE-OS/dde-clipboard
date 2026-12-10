@@ -8,7 +8,13 @@
 - 兼容 `gxde-clipboard-daemon`（`org.deepin.dde.ClipboardLoader1`）并支持直接监听 `QClipboard` 回退
 - 支持纯文本、HTML 富文本、图片（缩略图预览与原图回写）及单/多文件记录
 - 支持去重、置顶/取消置顶分组排序、列表内拖拽调整顺序、拖出条目直接粘贴到外部窗口/输入框（系统级 `QDrag` + 完整 `QMimeData`）、双击选中替换当前剪贴板、关键词搜索与类型筛选、长文本展开/收起、单条删除、清空及完整键盘导航
-- 通过 GXTK7 `GxdeTheme` 与 `gxde-bernese` 原生支持浅色/深色主题同步、贴边抽屉定位与窗口背景模糊
+- 通过 `gxde-bernese` 原生支持贴边抽屉定位与窗口背景模糊
+
+## 抽屉主题
+
+剪贴板抽屉与控制中心一样，默认使用深色主题。运行 `gxde-clipboard --theme light` 可使用浅色主题，`--theme auto` 则会跟随系统主题变化。
+
+显式指定的 `--theme` 优先级最高，其次是 `GXDE_CLIPBOARD_THEME` 环境变量，最后是兼容旧版的 `DDE_CLIPBOARD_THEME`。三者均接受 `dark`、`light` 或 `auto`。
 
 ## 依赖
 

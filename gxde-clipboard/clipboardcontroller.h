@@ -124,7 +124,7 @@ private:
     bool m_compositing = false;
     bool m_blurSupported = false;
     double m_panelOpacity = 0.88;
-    QString m_themeOverride = QStringLiteral("auto");
+    QString m_themeOverride = QStringLiteral("dark");
 };
 
 #endif // CLIPBOARDCONTROLLER_H
