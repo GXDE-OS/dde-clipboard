@@ -1,6 +1,6 @@
 # Maintainer: CharOfString <root@charofstring.cc>
 pkgname=gxde-clipboard
-pkgver=7.0.0
+pkgver=7.0.1
 pkgrel=1
 pkgdesc='Clipboard manager for GXDE (Qt 6 / GXTK7)'
 arch=('x86_64' 'aarch64')
